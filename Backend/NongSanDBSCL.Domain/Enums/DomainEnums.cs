@@ -76,3 +76,10 @@ public enum UserRole
     Staff = 3,
     Admin = 4 // Guest không có tài khoản trong DB nên không cần enum
 }
+
+public enum ApprovalStatus 
+{ 
+    Pending = 1, 
+    Approved = 2, 
+    Rejected = 3 
+}
