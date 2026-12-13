@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="NongSanDBSCL.API/NongSanDBSCL.API.csproj" />
+  <Project Path="NongSanDBSCL.Application/NongSanDBSCL.Application.csproj" />
+  <Project Path="NongSanDBSCL.Domain/NongSanDBSCL.Domain.csproj" />
+  <Project Path="NongSanDBSCL.Infrastructure/NongSanDBSCL.Infrastructure.csproj" />
+  <Project Path="NongSanDBSCL.Tests/NongSanDBSCL.Tests.csproj" />
+</Solution>
