@@ -1,0 +1,11 @@
+@NongSanDBSCL.API_HostAddress = http://localhost:5266
+
+GET {{NongSanDBSCL.API_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{NongSanDBSCL.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
