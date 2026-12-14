@@ -7,6 +7,7 @@ using NongSanDBSCL.Domain.Pricing;
 using NongSanDBSCL.Infrastructure.Data;
 using NongSanDBSCL.Infrastructure.Repositories;
 using NongSanDBSCL.Infrastructure.Security;
+using NongSanDBSCL.Application.Services;
 
 namespace NongSanDBSCL.Infrastructure;
 
@@ -27,6 +28,8 @@ public static class DependencyInjection
         services.AddSingleton<ICommissionPolicy>(_ => new StandardCommissionPolicy());
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
 
+        services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<AuthService>();
         return services;
     }
 }

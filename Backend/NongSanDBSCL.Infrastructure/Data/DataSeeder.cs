@@ -9,6 +9,14 @@ public static class DataSeeder
 {
     public static async Task SeedAsync(AppDbContext db, IPasswordHasher hasher, CancellationToken ct = default)
     {
+        if (EF.IsDesignTime) 
+        {
+            return;
+        }
+        if (await db.Users.AnyAsync(ct))
+        {
+            return;
+        }
         if (await db.Users.AnyAsync(ct)) 
         {
             return;

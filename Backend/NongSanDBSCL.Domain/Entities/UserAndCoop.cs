@@ -14,6 +14,11 @@ public sealed class User
     public AccountStatus Status { get; private set; }
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
 
+        public string? RefreshTokenHash { get; private set; }
+    public DateTime? RefreshTokenExpiresAt { get; private set; }
+    public string? ResetTokenHash { get; private set; }
+    public DateTime? ResetTokenExpiresAt { get; private set; }
+
     private User() { } // EF Core
 
     public static User Create(string email, string passwordHash, string fullName, string phone, UserRole role)
@@ -44,6 +49,27 @@ public sealed class User
     }
     public void ChangePassword(string newHash) => PasswordHash = newHash;
     public void SetStatus(AccountStatus status) => Status = status;
+
+    public void SetRefreshToken(string hash, DateTime expiresAt) 
+    { 
+        RefreshTokenHash = hash; 
+        RefreshTokenExpiresAt = expiresAt; 
+    }
+    public void RevokeRefreshToken() 
+    {
+        RefreshTokenHash = null; 
+        RefreshTokenExpiresAt = null; 
+    }
+    public void SetResetToken(string hash, DateTime expiresAt) 
+    { 
+        ResetTokenHash = hash; 
+        ResetTokenExpiresAt = expiresAt; 
+    }
+    public void ClearResetToken() 
+    { 
+        ResetTokenHash = null; 
+        ResetTokenExpiresAt = null; 
+    }
 }
 
 public sealed class Cooperative
