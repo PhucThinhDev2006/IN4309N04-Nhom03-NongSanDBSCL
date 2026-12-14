@@ -1,0 +1,35 @@
+using NongSanDBSCL.Domain.Entities;
+
+namespace NongSanDBSCL.Domain.Interfaces;
+
+public interface IRepository<T> where T : class
+{
+    Task<T?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task AddAsync(T entity, CancellationToken ct = default);
+    void Update(T entity);
+    void Remove(T entity);
+}
+
+public interface IUserRepository : IRepository<User>
+{
+    Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
+}
+
+public interface IHarvestBatchRepository : IRepository<HarvestBatch>
+{
+    Task<HarvestBatch?> GetWithLogsAsync(Guid id, CancellationToken ct = default);
+    Task<HarvestBatch?> GetByCodeWithLogsAsync(string batchCode, CancellationToken ct = default);
+    Task<bool> HasOrdersAsync(Guid batchId, CancellationToken ct = default);
+}
+
+public interface IOrderRepository : IRepository<Order>
+{
+    Task<Order?> GetByIdempotencyKeyAsync(Guid customerId, string idempotencyKey, CancellationToken ct = default);
+    Task<Order?> GetWithItemsAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IUnitOfWork
+{
+    Task<int> SaveChangesAsync(CancellationToken ct = default);
+    Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken ct = default);
+}
