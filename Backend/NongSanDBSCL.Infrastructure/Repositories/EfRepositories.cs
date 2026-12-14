@@ -1,0 +1,71 @@
+using Microsoft.EntityFrameworkCore;
+using NongSanDBSCL.Domain.Entities;
+using NongSanDBSCL.Domain.Interfaces;
+using NongSanDBSCL.Infrastructure.Data;
+
+namespace NongSanDBSCL.Infrastructure.Repositories;
+
+public class EfRepository<T>(AppDbContext db) : IRepository<T> where T : class
+{
+    protected readonly AppDbContext Db = db;
+
+    public Task<T?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        Db.Set<T>().FindAsync([id], ct).AsTask();
+
+    public Task AddAsync(T entity, CancellationToken ct = default) =>
+        Db.Set<T>().AddAsync(entity, ct).AsTask();
+
+    public void Update(T entity) => Db.Set<T>().Update(entity);
+    public void Remove(T entity) => Db.Set<T>().Remove(entity);
+}
+
+public sealed class UserRepository(AppDbContext db) : EfRepository<User>(db), IUserRepository
+{
+    public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        return Db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
+    }
+}
+
+public sealed class HarvestBatchRepository(AppDbContext db) : EfRepository<HarvestBatch>(db), IHarvestBatchRepository
+{
+    public Task<HarvestBatch?> GetWithLogsAsync(Guid id, CancellationToken ct = default) =>
+        Db.HarvestBatches.Include(b => b.Logs).FirstOrDefaultAsync(b => b.Id == id, ct);
+
+    public Task<HarvestBatch?> GetByCodeWithLogsAsync(string batchCode, CancellationToken ct = default)
+    {
+        var code = batchCode.Trim().ToUpperInvariant();
+        return Db.HarvestBatches.AsNoTracking().Include(b => b.Logs).FirstOrDefaultAsync(b => b.BatchCode == code, ct);
+    }
+
+    public Task<bool> HasOrdersAsync(Guid batchId, CancellationToken ct = default) =>
+        Db.OrderItems.AnyAsync(i => i.BatchId == batchId, ct);
+}
+
+public sealed class OrderRepository(AppDbContext db) : EfRepository<Order>(db), IOrderRepository
+{
+    public Task<Order?> GetByIdempotencyKeyAsync(Guid customerId, string idempotencyKey, CancellationToken ct = default) =>
+        Db.Orders.Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.CustomerId == customerId && o.IdempotencyKey == idempotencyKey, ct);
+
+    public Task<Order?> GetWithItemsAsync(Guid id, CancellationToken ct = default) =>
+        Db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct);
+}
+
+public sealed class EfUnitOfWork(AppDbContext db) : IUnitOfWork
+{
+    public Task<int> SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+
+    public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken ct = default)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await action(ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        });
+    }
+}
