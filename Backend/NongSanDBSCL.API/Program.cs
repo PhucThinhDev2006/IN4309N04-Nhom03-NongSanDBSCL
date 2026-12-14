@@ -1,3 +1,4 @@
+using NongSanDBSCL.Application.Interfaces;
 using NongSanDBSCL.Infrastructure;
 using NongSanDBSCL.Infrastructure.Data;
 
@@ -13,7 +14,9 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     using var scope = app.Services.CreateScope();
-    await DataSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    await DataSeeder.SeedAsync(
+        scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+        scope.ServiceProvider.GetRequiredService<IPasswordHasher>());
 }
 
 app.UseHttpsRedirection();

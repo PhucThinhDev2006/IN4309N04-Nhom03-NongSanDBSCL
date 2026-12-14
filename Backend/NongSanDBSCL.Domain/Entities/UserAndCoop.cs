@@ -37,7 +37,11 @@ public sealed class User
         };
     }
 
-    public void UpdateProfile(string fullName, string phone) { FullName = fullName.Trim(); Phone = phone.Trim(); }
+    public void UpdateProfile(string fullName, string phone) 
+    { 
+        FullName = fullName.Trim(); 
+        Phone = phone.Trim(); 
+    }
     public void ChangePassword(string newHash) => PasswordHash = newHash;
     public void SetStatus(AccountStatus status) => Status = status;
 }
@@ -73,7 +77,9 @@ public sealed class Cooperative
 
     public void UpdateInfo(string name, MekongProvince province, string address)
     {
-        Name = name.Trim(); Province = province; Address = address.Trim();
+        Name = name.Trim(); 
+        Province = province; 
+        Address = address.Trim();
     }
 }
 
