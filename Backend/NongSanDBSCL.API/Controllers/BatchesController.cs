@@ -28,4 +28,8 @@ public sealed class BatchesController(TraceabilityService trace) : ControllerBas
         await trace.DeleteBatchAsync(CurrentUserId, batchId, ct);
         return NoContent();
     }
+
+    [HttpPost("{batchId:guid}/logs")]
+    public async Task<ActionResult<AddLogResponse>> AddLog(Guid batchId, AddLogRequest req, CancellationToken ct)
+        => Created("", await trace.AddLogAsync(CurrentUserId, batchId, req, ct));
 }

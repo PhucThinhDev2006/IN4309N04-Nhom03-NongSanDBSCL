@@ -9,6 +9,7 @@ public sealed class TraceabilityService(
     ICooperativeRepository coops,
     IProductModerationRepository products,
     IHarvestBatchRepository batches,
+    IRepository<CultivationLog> logs,
     IUnitOfWork uow)
 {
     public async Task<Guid> CreateBatchAsync(Guid ownerUserId, CreateBatchRequest req, CancellationToken ct = default)
@@ -74,5 +75,15 @@ public sealed class TraceabilityService(
         }
 
         return (batch, product);
+    }
+
+        public async Task<AddLogResponse> AddLogAsync(Guid ownerUserId, Guid batchId, AddLogRequest req, CancellationToken ct = default)
+    {
+        // includeLogs: true để GetSafeHarvestDate() tính MAX trên toàn bộ nhật ký cũ + mới
+        var (batch, _) = await GetOwnedBatchAsync(ownerUserId, batchId, includeLogs: true, ct);
+        var log = batch.AddLog(req.ActivityType, req.AppliedAt, req.QuarantineDays, req.Note);
+        await logs.AddAsync(log, ct); // Báo rõ EF Core đây là INSERT (tránh bẫy Guid tự sinh bị hiểu nhầm là UPDATE)
+        await uow.SaveChangesAsync(ct);
+        return new AddLogResponse(log.Id, batch.GetSafeHarvestDate(), batch.Status.ToString());
     }
 }
