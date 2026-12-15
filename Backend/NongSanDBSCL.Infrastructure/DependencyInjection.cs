@@ -36,6 +36,8 @@ public static class DependencyInjection
         services.AddScoped<CoopCatalogService>();
 
         services.AddScoped<IProductModerationRepository, ProductModerationRepository>();
+
+        services.AddScoped<TraceabilityService>();
         return services;
     }
 }

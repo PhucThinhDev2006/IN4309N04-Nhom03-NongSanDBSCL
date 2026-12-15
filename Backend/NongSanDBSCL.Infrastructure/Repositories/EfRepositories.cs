@@ -42,6 +42,12 @@ public sealed class HarvestBatchRepository(AppDbContext db) : EfRepository<Harve
 
     public Task<bool> HasOrdersAsync(Guid batchId, CancellationToken ct = default) =>
         Db.OrderItems.AnyAsync(i => i.BatchId == batchId, ct);
+    public async Task<IReadOnlyList<HarvestBatch>> GetByCooperativeAsync(Guid cooperativeId, CancellationToken ct = default) =>
+    await (from b in Db.HarvestBatches.AsNoTracking().Include(x => x.Logs)
+        join p in Db.Products.AsNoTracking() on b.ProductId equals p.Id
+        where p.CooperativeId == cooperativeId
+        orderby b.BatchCode
+        select b).ToListAsync(ct);
 }
 
 public sealed class OrderRepository(AppDbContext db) : EfRepository<Order>(db), IOrderRepository
