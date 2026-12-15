@@ -13,10 +13,10 @@ IN4309N04-Nhom03-NongSanDBSCL/
 │   ├── NongSanDBSCL.Application/     # DTOs, Services (Auth, CoopCatalog, Traceability, Order, Operations), Query Interfaces
 │   ├── NongSanDBSCL.Infrastructure/  # EF Core (SQL Server), Fluent API, Migrations + Trigger, Dapper Reports, Argon2id, JWT
 │   ├── NongSanDBSCL.API/             # REST Controllers, RBAC 5 vai trò, ProblemDetails (RFC 7807), CORS, /healthz
-│   └── NongSanDBSCL.Tests/           # 45 Unit Tests (xUnit + Moq theo chuẩn Arrange-Act-Assert)
-├── Frontend/                         # React + TypeScript + Vite
+│   └── NongSanDBSCL.Tests/           # 51 Tests (45 Unit + 6 Integration, 72.19% Line Coverage)
+├── Frontend/                         # React 19 + TypeScript + Vite + Tailwind v4 + Motion (19 màn hình UI)
 ├── .github/workflows/ci.yml          # GitHub Actions CI (Build & Test Backend + Build Frontend)
-├── docker-compose.yml                # Microsoft SQL Server container
+├── docker-compose.yml                # Full-stack Docker Compose (SQL Server + ASP.NET API + Nginx Web)
 └── .env.example                      # Mẫu biến môi trường
 ```
 
@@ -25,8 +25,8 @@ IN4309N04-Nhom03-NongSanDBSCL/
 | **Backend** | ASP.NET Core Web API (`.NET 11`), Clean Architecture 4 lớp + `Tests` |
 | **Database & ORM** | Microsoft SQL Server, Entity Framework Core (Code-First, Fluent API, Trigger) + **Dapper** |
 | **Security** | JWT (Access Token + Refresh Token Rotation), **Argon2id** (Salt 16 byte, `FixedTimeEquals`), RBAC 5 vai trò, chống IDOR |
-| **Frontend** | React 19, TypeScript, Vite, React Router, Axios |
-| **Testing & CI/CD** | xUnit, Moq (**45/45 tests pass**), Docker Compose, GitHub Actions |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, Motion (`uiarc`), Lucide, `qrcode.react` (19 màn hình) |
+| **Testing & CI/CD** | xUnit, Moq, `WebApplicationFactory` (**51/51 tests pass**, **72.19% Line Coverage**), Docker Compose, GitHub Actions |
 
 ---
 
@@ -85,12 +85,19 @@ Copy-Item .env.example .env
 # 2. Cập nhật Migration & Trigger xuống SQL Server
 dotnet ef database update --project Backend/NongSanDBSCL.Infrastructure --startup-project Backend/NongSanDBSCL.API
 
-# 3. Chạy toàn bộ 45 Unit Tests
+# 3. Chạy toàn bộ 51 Tests (45 Unit + 6 Integration) & đo Code Coverage
 dotnet test Backend
+dotnet test Backend/NongSanDBSCL.Tests --settings Backend/coverlet.runsettings --collect:"XPlat Code Coverage"
 
-# 4. Khởi chạy Web API (tự động chạy DataSeeder ở môi trường Development)
+# 4. Khởi chạy Web API (tự động nạp 4 tài khoản mẫu + 260 đặc sản 13 tỉnh ĐBSCL)
 dotnet run --project Backend/NongSanDBSCL.API
 ```
+
+### Hoặc chạy toàn bộ hệ thống bằng 1 lệnh Docker Compose
+```powershell
+docker compose up --build
+```
+* Web Frontend: `http://localhost:5173` · Web API: `http://localhost:5266` · Health: `http://localhost:5266/healthz`
 
 ### Tài khoản mẫu (`DataSeeder` — mật khẩu chung: `Dbscl@123`)
 * **Admin:** `admin@dbscl.vn`
