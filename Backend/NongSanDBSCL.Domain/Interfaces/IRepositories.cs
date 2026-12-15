@@ -20,6 +20,7 @@ public interface IRepository<T> where T : class
 public interface IUserRepository : IRepository<User>
 {
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
+    Task<IReadOnlyList<User>> ListAsync(UserRole? role, AccountStatus? status, CancellationToken ct = default);
 }
 
 public interface IHarvestBatchRepository : IRepository<HarvestBatch>
