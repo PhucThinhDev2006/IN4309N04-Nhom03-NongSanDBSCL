@@ -32,4 +32,14 @@ public sealed class BatchesController(TraceabilityService trace) : ControllerBas
     [HttpPost("{batchId:guid}/logs")]
     public async Task<ActionResult<AddLogResponse>> AddLog(Guid batchId, AddLogRequest req, CancellationToken ct)
         => Created("", await trace.AddLogAsync(CurrentUserId, batchId, req, ct));
+    [HttpPost("{batchId:guid}/harvest")]
+    public async Task<ActionResult<HarvestResponse>> Harvest(Guid batchId, HarvestRequest req, CancellationToken ct)
+        => Ok(await trace.SealAndHarvestAsync(CurrentUserId, batchId, req, ct));
+
+    [HttpPost("{batchId:guid}/publish")]
+    public async Task<IActionResult> Publish(Guid batchId, CancellationToken ct)
+    {
+        await trace.PublishBatchAsync(CurrentUserId, batchId, ct);
+        return NoContent();
+    }
 }

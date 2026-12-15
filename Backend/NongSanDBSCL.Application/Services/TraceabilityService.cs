@@ -2,6 +2,7 @@ using NongSanDBSCL.Application.DTOs;
 using NongSanDBSCL.Domain.Entities;
 using NongSanDBSCL.Domain.Exceptions;
 using NongSanDBSCL.Domain.Interfaces;
+using NongSanDBSCL.Domain.Enums;
 
 namespace NongSanDBSCL.Application.Services;
 
@@ -77,7 +78,7 @@ public sealed class TraceabilityService(
         return (batch, product);
     }
 
-        public async Task<AddLogResponse> AddLogAsync(Guid ownerUserId, Guid batchId, AddLogRequest req, CancellationToken ct = default)
+    public async Task<AddLogResponse> AddLogAsync(Guid ownerUserId, Guid batchId, AddLogRequest req, CancellationToken ct = default)
     {
         // includeLogs: true để GetSafeHarvestDate() tính MAX trên toàn bộ nhật ký cũ + mới
         var (batch, _) = await GetOwnedBatchAsync(ownerUserId, batchId, includeLogs: true, ct);
@@ -85,5 +86,33 @@ public sealed class TraceabilityService(
         await logs.AddAsync(log, ct); // Báo rõ EF Core đây là INSERT (tránh bẫy Guid tự sinh bị hiểu nhầm là UPDATE)
         await uow.SaveChangesAsync(ct);
         return new AddLogResponse(log.Id, batch.GetSafeHarvestDate(), batch.Status.ToString());
+    }
+    public async Task<HarvestResponse> SealAndHarvestAsync(Guid ownerUserId, Guid batchId, HarvestRequest req, CancellationToken ct = default)
+    {
+        // includeLogs: true bắt buộc để kiểm tra đủ toàn bộ nhật ký phun thuốc (PHI)
+        var (batch, _) = await GetOwnedBatchAsync(ownerUserId, batchId, includeLogs: true, ct);
+        batch.SealAndHarvest(req.HarvestDate);
+        await uow.SaveChangesAsync(ct);
+
+        return new HarvestResponse(batch.Id, batch.BatchCode, batch.QrCode!, $"/api/trace/{batch.BatchCode}", batch.HarvestedAt!.Value);
+    }
+
+    public async Task PublishBatchAsync(Guid ownerUserId, Guid batchId, CancellationToken ct = default)
+    {
+        var (batch, product) = await GetOwnedBatchAsync(ownerUserId, batchId, includeLogs: false, ct);
+
+        if (product.ApprovalStatus != ApprovalStatus.Approved)
+        {
+            throw new DomainException("Sản phẩm chưa được Nhân viên kiểm duyệt, không thể mở bán.");
+        }
+
+        var cert = await products.GetLatestCertAsync(product.Id, ct);
+        if (cert is null || !cert.IsValidOn(DateOnly.FromDateTime(DateTime.UtcNow)))
+        {
+            throw new DomainException("Chứng nhận sản phẩm không hợp lệ hoặc đã hết hạn, không thể mở bán.");
+        }
+
+        batch.PublishForSale();
+        await uow.SaveChangesAsync(ct);
     }
 }
