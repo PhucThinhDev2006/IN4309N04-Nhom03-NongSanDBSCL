@@ -18,7 +18,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Tự động quét mọi file IEntityTypeConfiguration<T> trong Infrastructure (sẽ thêm ở Mục 3.2)
+        // Tự động quét mọi file IEntityTypeConfiguration<T> trong Infrastructure
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        if (Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            modelBuilder.Entity<HarvestBatch>().Property(x => x.RowVersion).ValueGeneratedNever();
+        }
     }
 }
