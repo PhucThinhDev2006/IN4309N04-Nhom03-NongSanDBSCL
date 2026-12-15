@@ -15,10 +15,17 @@ public static class DataSeeder
         }
         if (await db.Users.AnyAsync(ct))
         {
-            return;
-        }
-        if (await db.Users.AnyAsync(ct)) 
-        {
+            // Tự nâng cấp mật khẩu seed tạm (từ nhánh 3) sang Argon2id thật nếu DB cũ còn giữ
+            var legacyUsers = await db.Users
+                .Where(u => u.PasswordHash.StartsWith("TEMP_SEED_HASH"))
+                .ToListAsync(ct);
+            if (legacyUsers.Count > 0)
+            {
+                var realHash = hasher.Hash("Dbscl@123");
+                foreach (var u in legacyUsers)
+                    u.ChangePassword(realHash);
+                await db.SaveChangesAsync(ct);
+            }
             return;
         }
 
