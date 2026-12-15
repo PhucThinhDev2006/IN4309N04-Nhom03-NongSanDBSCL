@@ -155,6 +155,56 @@ public sealed class AuthService(
         user.RevokeRefreshToken(); // Đổi mật khẩu xong thu hồi phiên cũ
         await uow.SaveChangesAsync(ct);
     }
+
+        public async Task<Guid> CreateStaffAccountAsync(CreateStaffRequest req, CancellationToken ct = default)
+    {
+        if (req.Password.Length < 6)
+        {
+            throw new DomainException("Mật khẩu phải có ít nhất 6 ký tự.");
+        }
+        if (await users.GetByEmailAsync(req.Email, ct) is not null)
+        {
+            throw new DomainException("Email này đã được sử dụng.");
+        }
+
+        var staff = User.Create(req.Email, hasher.Hash(req.Password), req.FullName, req.Phone, UserRole.Staff);
+        await users.AddAsync(staff, ct);
+        await uow.SaveChangesAsync(ct);
+        return staff.Id;
+    }
+
+    public async Task<IReadOnlyList<ProfileResponse>> ListUsersAsync(UserRole? role, AccountStatus? status, CancellationToken ct = default) =>
+        (await users.ListAsync(role, status, ct))
+            .Select(u => new ProfileResponse(u.Id, u.Email, u.FullName, u.Phone, u.Role.ToString(), u.Status.ToString()))
+            .ToList();
+
+    public async Task SetAccountStatusAsync(Guid adminId, Guid targetUserId, SetAccountStatusRequest req, CancellationToken ct = default)
+    {
+        if (adminId == targetUserId)
+        {
+            throw new DomainException("Admin không thể tự thay đổi trạng thái tài khoản của chính mình.");
+        }
+        if (!Enum.IsDefined(req.Status))
+        {
+            throw new DomainException("Trạng thái tài khoản không hợp lệ.");
+        }
+
+        var target = await users.GetByIdAsync(targetUserId, ct)
+            ?? throw new DomainException("Không tìm thấy tài khoản.");
+
+        if (target.Role == UserRole.Admin)
+        {
+            throw new DomainException("Chỉ được thay đổi trạng thái cho Nhân viên, Hợp tác xã hoặc Người dùng.");
+        }
+
+        target.SetStatus(req.Status);
+        if (req.Status == AccountStatus.Suspended)
+        {
+            target.RevokeRefreshToken(); // Khóa tài khoản -> cắt ngay phiên làm mới token
+        }
+
+        await uow.SaveChangesAsync(ct);
+    }
     private async Task<AuthResponse> IssueTokensAsync(User user, CancellationToken ct)
     {
         var access = jwt.GenerateAccessToken(user);

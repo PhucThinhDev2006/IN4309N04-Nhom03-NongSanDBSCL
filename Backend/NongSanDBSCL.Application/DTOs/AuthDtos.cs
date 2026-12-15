@@ -11,3 +11,5 @@ public sealed record AuthResponse(Guid UserId, string Email, string FullName, st
 public sealed record ProfileResponse(Guid UserId, string Email, string FullName, string Phone, string Role, string Status);
 public sealed record UpdateProfileRequest(string FullName, string Phone);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public sealed record CreateStaffRequest(string Email, string Password, string FullName, string Phone);
+public sealed record SetAccountStatusRequest(AccountStatus Status);

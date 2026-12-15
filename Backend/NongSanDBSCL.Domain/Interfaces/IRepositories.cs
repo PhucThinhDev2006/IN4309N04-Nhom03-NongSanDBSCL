@@ -20,6 +20,7 @@ public interface IRepository<T> where T : class
 public interface IUserRepository : IRepository<User>
 {
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
+    Task<IReadOnlyList<User>> ListAsync(UserRole? role, AccountStatus? status, CancellationToken ct = default);
 }
 
 public interface IHarvestBatchRepository : IRepository<HarvestBatch>
@@ -58,4 +59,9 @@ public interface IReviewRepository : IRepository<Review>
 {
     Task<bool> ExistsAsync(Guid orderId, Guid productId, CancellationToken ct = default);
     Task<IReadOnlyList<Review>> GetByProductAsync(Guid productId, CancellationToken ct = default);
+}
+
+public interface IViolationReportRepository : IRepository<ViolationReport>
+{
+    Task<IReadOnlyList<ViolationReport>> GetOpenAsync(CancellationToken ct = default);
 }

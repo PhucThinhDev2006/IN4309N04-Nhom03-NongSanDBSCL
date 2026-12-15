@@ -27,6 +27,14 @@ public sealed class UserRepository(AppDbContext db) : EfRepository<User>(db), IU
         var normalized = email.Trim().ToLowerInvariant();
         return Db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
     }
+
+    public async Task<IReadOnlyList<User>> ListAsync(UserRole? role, AccountStatus? status, CancellationToken ct = default)
+    {
+        var q = Db.Users.AsNoTracking();
+        if (role.HasValue) q = q.Where(u => u.Role == role.Value);
+        if (status.HasValue) q = q.Where(u => u.Status == status.Value);
+        return await q.OrderByDescending(u => u.CreatedAt).ToListAsync(ct);
+    }
 }
 
 public sealed class HarvestBatchRepository(AppDbContext db) : EfRepository<HarvestBatch>(db), IHarvestBatchRepository
@@ -164,5 +172,14 @@ public sealed class ReviewRepository(AppDbContext db) : EfRepository<Review>(db)
         await Db.Reviews.AsNoTracking()
             .Where(r => r.ProductId == productId)
             .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(ct);
+}
+
+public sealed class ViolationReportRepository(AppDbContext db) : EfRepository<ViolationReport>(db), IViolationReportRepository
+{
+    public async Task<IReadOnlyList<ViolationReport>> GetOpenAsync(CancellationToken ct = default) =>
+        await Db.ViolationReports.AsNoTracking()
+            .Where(v => v.Status == ViolationReportStatus.Open)
+            .OrderByDescending(v => v.CreatedAt)
             .ToListAsync(ct);
 }

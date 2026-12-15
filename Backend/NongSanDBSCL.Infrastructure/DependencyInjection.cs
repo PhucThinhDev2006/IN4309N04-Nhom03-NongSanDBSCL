@@ -42,6 +42,11 @@ public static class DependencyInjection
         services.AddScoped<IStorefrontQueries, StorefrontQueries>();
 
         services.AddScoped<OrderService>();
+
+        services.AddScoped<IViolationReportRepository, ViolationReportRepository>();
+        services.AddScoped<OperationsService>();
+
+        services.AddScoped<IReportQueries, ReportQueries>();
         return services;
     }
 }
