@@ -11,6 +11,7 @@ public sealed class OrderService(
     IOrderRepository orders,
     IHarvestBatchRepository batches,
     IProductModerationRepository products,
+    ICooperativeRepository coops,
     IShippingFeeStrategy shipping,
     ICommissionPolicy commission,
     IUnitOfWork uow)
@@ -89,6 +90,61 @@ public sealed class OrderService(
         return (ToResponse(created!), false);
     }
 
+    public async Task<IReadOnlyList<OrderResponse>> GetMyOrdersAsync(Guid customerId, OrderStatus? status, CancellationToken ct = default) =>
+        (await orders.GetByCustomerAsync(customerId, status, ct)).Select(ToResponse).ToList();
+
+    public async Task CancelMyOrderAsync(Guid customerId, Guid orderId, CancellationToken ct = default)
+    {
+        var order = await orders.GetWithItemsAsync(orderId, ct)
+            ?? throw new DomainException("Không tìm thấy đơn hàng.");
+
+        if (order.CustomerId != customerId)
+        {
+            throw new UnauthorizedAccessException("Bạn không có quyền hủy đơn hàng của người khác.");
+        }
+
+        // Hủy đơn + hoàn tồn kho nguyên tử trong cùng 1 Transaction
+        await uow.ExecuteInTransactionAsync(async token =>
+        {
+            order.Cancel(); // Chỉ cho hủy khi Pending
+            foreach (var item in order.Items)
+                await batches.RestoreStockAtomicAsync(item.BatchId, item.Quantity, token);
+        }, ct);
+    }
+
+    public async Task<IReadOnlyList<OrderResponse>> GetCoopOrdersAsync(Guid ownerUserId, OrderStatus? status, CancellationToken ct = default)
+    {
+        var coop = await coops.GetByOwnerAsync(ownerUserId, ct)
+            ?? throw new DomainException("Không tìm thấy hồ sơ Hợp tác xã.");
+        return (await orders.GetByCooperativeAsync(coop.Id, status, ct)).Select(ToResponse).ToList();
+    }
+
+    public async Task AdvanceOrderStatusAsync(Guid ownerUserId, Guid orderId, OrderStatus nextStatus, CancellationToken ct = default)
+    {
+        var coop = await coops.GetByOwnerAsync(ownerUserId, ct)
+            ?? throw new DomainException("Không tìm thấy hồ sơ Hợp tác xã.");
+
+        if (!await orders.BelongsToCooperativeAsync(orderId, coop.Id, ct))
+        {
+            throw new UnauthorizedAccessException("Bạn không có quyền xử lý đơn hàng không thuộc Hợp tác xã mình.");
+        }
+
+        var order = await orders.GetByIdAsync(orderId, ct)
+            ?? throw new DomainException("Không tìm thấy đơn hàng.");
+
+        switch (nextStatus)
+        {
+            case OrderStatus.Confirmed: order.Confirm(); break;
+            case OrderStatus.Shipping: order.StartShipping(); break;
+            case OrderStatus.Completed: order.Complete(); break;
+            default: throw new DomainException("Trạng thái chuyển đổi không hợp lệ.");
+        }
+
+        await uow.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<OrderResponse>> GetAllOrdersForAdminAsync(OrderStatus? status, CancellationToken ct = default) =>
+        (await orders.GetAllReadOnlyAsync(status, ct)).Select(ToResponse).ToList();
     private static OrderResponse ToResponse(Order o) => new(
         o.Id, o.Status.ToString(), o.ShippingAddress,
         o.Subtotal, o.ShippingFee, o.CommissionFee, o.TotalAmount, o.CreatedAt,

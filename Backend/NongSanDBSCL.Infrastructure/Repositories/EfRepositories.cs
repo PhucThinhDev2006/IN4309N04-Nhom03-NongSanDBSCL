@@ -60,6 +60,14 @@ public sealed class HarvestBatchRepository(AppDbContext db) : EfRepository<Harve
                 ct);
         return affected == 1;
     }
+
+        public Task RestoreStockAtomicAsync(Guid batchId, int quantity, CancellationToken ct = default) =>
+        Db.HarvestBatches
+            .Where(b => b.Id == batchId && b.Status != BatchStatus.Recalled)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(b => b.AvailableQuantity, b => b.AvailableQuantity + quantity)
+                .SetProperty(b => b.Status, b => b.Status == BatchStatus.SoldOut ? BatchStatus.OnSale : b.Status),
+                ct);
 }
 
 public sealed class OrderRepository(AppDbContext db) : EfRepository<Order>(db), IOrderRepository
@@ -70,6 +78,33 @@ public sealed class OrderRepository(AppDbContext db) : EfRepository<Order>(db), 
 
     public Task<Order?> GetWithItemsAsync(Guid id, CancellationToken ct = default) =>
         Db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct);
+    
+    public async Task<IReadOnlyList<Order>> GetByCustomerAsync(Guid customerId, OrderStatus? status, CancellationToken ct = default)
+    {
+        var q = Db.Orders.AsNoTracking().Include(o => o.Items).Where(o => o.CustomerId == customerId);
+        if (status.HasValue) q = q.Where(o => o.Status == status.Value);
+        return await q.OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Order>> GetByCooperativeAsync(Guid cooperativeId, OrderStatus? status, CancellationToken ct = default)
+    {
+        var coopProductIds = Db.Products.Where(p => p.CooperativeId == cooperativeId).Select(p => p.Id);
+        var q = Db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.Items.Any(i => coopProductIds.Contains(i.ProductId)));
+        if (status.HasValue) q = q.Where(o => o.Status == status.Value);
+        return await q.OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Order>> GetAllReadOnlyAsync(OrderStatus? status, CancellationToken ct = default)
+    {
+        var q = Db.Orders.AsNoTracking().Include(o => o.Items).AsQueryable();
+        if (status.HasValue) q = q.Where(o => o.Status == status.Value);
+        return await q.OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
+    }
+
+    public Task<bool> BelongsToCooperativeAsync(Guid orderId, Guid cooperativeId, CancellationToken ct = default) =>
+        Db.Orders.Where(o => o.Id == orderId)
+            .AnyAsync(o => o.Items.Any(i => Db.Products.Any(p => p.Id == i.ProductId && p.CooperativeId == cooperativeId)), ct);
 }
 
 public sealed class EfUnitOfWork(AppDbContext db) : IUnitOfWork
