@@ -38,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<IProductModerationRepository, ProductModerationRepository>();
 
         services.AddScoped<TraceabilityService>();
+
+        services.AddScoped<IStorefrontQueries, StorefrontQueries>();
         return services;
     }
 }
