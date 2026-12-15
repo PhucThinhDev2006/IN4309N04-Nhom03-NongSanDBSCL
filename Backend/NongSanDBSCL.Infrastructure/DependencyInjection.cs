@@ -32,6 +32,8 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
 
         services.AddScoped<ICooperativeRepository, CooperativeRepository>();
+
+        services.AddScoped<CoopCatalogService>();
         return services;
     }
 }
