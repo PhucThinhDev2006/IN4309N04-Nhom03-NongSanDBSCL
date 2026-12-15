@@ -19,3 +19,28 @@ public sealed record AddLogResponse(Guid LogId, DateOnly? SafeHarvestDate, strin
 
 public sealed record HarvestRequest(DateOnly HarvestDate);
 public sealed record HarvestResponse(Guid BatchId, string BatchCode, string QrCode, string TraceUrl, DateOnly HarvestedAt);
+
+public sealed record CultivationLogItemDto(
+    string ActivityType,
+    DateOnly AppliedAt,
+    int QuarantineDays,
+    string Note,
+    DateTime RecordedAt);
+
+public sealed record PublicTraceResponse(
+    string BatchCode,
+    string Season,
+    string Status,
+    bool IsRecalled,
+    string? RecallReason,
+    DateOnly? HarvestedAt,
+    string? QrCode,
+    string ProductName,
+    string CooperativeName,
+    string Province,
+    string CooperativeAddress,
+    string? CertificateType,
+    string? CertificateNumber,
+    DateOnly? CertificateExpiresAt,
+    bool IsCertificateValid,
+    IReadOnlyList<CultivationLogItemDto> CultivationLogs);

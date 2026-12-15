@@ -115,4 +115,45 @@ public sealed class TraceabilityService(
         batch.PublishForSale();
         await uow.SaveChangesAsync(ct);
     }
+
+    public async Task<PublicTraceResponse> TraceByBatchCodeAsync(string batchCode, CancellationToken ct = default)
+    {
+        var batch = await batches.GetByCodeWithLogsAsync(batchCode, ct)
+            ?? throw new DomainException($"Không tìm thấy lô hàng với mã '{batchCode}'.");
+
+        if (batch.Status < BatchStatus.Sealed)
+        {
+            throw new DomainException("Lô hàng chưa chốt thu hoạch, chưa phát hành tem truy xuất.");
+        }
+
+        var product = await products.GetByIdAsync(batch.ProductId, ct)
+            ?? throw new DomainException("Không tìm thấy sản phẩm của lô.");
+        var coop = await coops.GetByIdAsync(product.CooperativeId, ct)
+            ?? throw new DomainException("Không tìm thấy Hợp tác xã.");
+        var cert = await products.GetLatestCertAsync(product.Id, ct);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var timeline = batch.Logs
+            .OrderBy(l => l.AppliedAt).ThenBy(l => l.RecordedAt)
+            .Select(l => new CultivationLogItemDto(l.ActivityType.ToString(), l.AppliedAt, l.QuarantineDays, l.Note, l.RecordedAt))
+            .ToList();
+
+        return new PublicTraceResponse(
+            batch.BatchCode,
+            batch.Season,
+            batch.Status.ToString(),
+            IsRecalled: batch.Status == BatchStatus.Recalled,
+            batch.RecallReason,
+            batch.HarvestedAt,
+            batch.QrCode,
+            product.Name,
+            coop.Name,
+            coop.Province.ToString(),
+            coop.Address,
+            cert?.Type.ToString(),
+            cert?.CertificateNumber,
+            cert?.ExpiresAt,
+            IsCertificateValid: cert is not null && cert.IsValidOn(today),
+            timeline);
+    }
 }

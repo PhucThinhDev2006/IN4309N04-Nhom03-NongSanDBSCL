@@ -42,4 +42,9 @@ public sealed class BatchesController(TraceabilityService trace) : ControllerBas
         await trace.PublishBatchAsync(CurrentUserId, batchId, ct);
         return NoContent();
     }
+
+    [HttpGet("/api/trace/{batchCode}")]
+    [AllowAnonymous] // Ghi đè [Authorize] ở cấp class để Khách vãng lai quét QR không cần đăng nhập
+    public async Task<ActionResult<PublicTraceResponse>> TracePublic(string batchCode, CancellationToken ct)
+        => Ok(await trace.TraceByBatchCodeAsync(batchCode, ct));
 }
