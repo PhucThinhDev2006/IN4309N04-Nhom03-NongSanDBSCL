@@ -51,7 +51,7 @@ api.interceptors.response.use(
             return api(original);
         } catch {
             saveSession(null);
-            window.location.href = '/login';
+            window.location.href = '/dang-nhap';
         }
         }
         return Promise.reject(err);

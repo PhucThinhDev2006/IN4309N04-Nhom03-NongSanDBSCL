@@ -1,122 +1,92 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import type { UserRoleName } from './types/api';
+import { StorefrontLayout } from './components/StorefrontLayout';
+import { HomePage } from './pages/storefront/HomePage';
+import { CatalogPage } from './pages/storefront/CatalogPage';
+import { ProductDetailPage } from './pages/storefront/ProductDetailPage';
+import { TraceQrPage } from './pages/storefront/TraceQrPage';
+import { ForgotPasswordPage, LoginPage, RegisterPage } from './pages/storefront/AuthPages';
+import { CartCheckoutPage } from './pages/storefront/CartCheckoutPage';
+import { MyOrdersPage } from './pages/storefront/MyOrdersPage';
+import { ProfileAndReportPage } from './pages/storefront/ProfileAndReportPage';
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function RequireAuth({ roles, children }: { roles?: UserRoleName[]; children: ReactNode }) {
+  const { session } = useAuth();
+  if (!session) return <Navigate to="/dang-nhap" replace />;
+  if (roles && !roles.includes(session.role)) return <Navigate to="/" replace />;
+  return <>{children}</>;
 }
 
-export default App
+function ComingNext({ title }: { title: string }) {
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+      <div className="rounded-[24px] border border-hairline bg-surface p-8">
+        <h1 className="font-display text-2xl font-bold text-ink">{title}</h1>
+        <p className="mt-2 text-sm text-slate-muted">
+          Phân hệ này sẽ được lắp hoàn chỉnh ở Mục 9.3 và 9.4 tiếp theo.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<StorefrontLayout />}>
+            {/* UI 01 - UI 04: Công khai */}
+            <Route path="/" element={<HomePage />} />
+            <Route path="/san-pham" element={<CatalogPage />} />
+            <Route path="/san-pham/:id" element={<ProductDetailPage />} />
+            <Route path="/truy-xuat" element={<TraceQrPage />} />
+            <Route path="/truy-xuat/:batchCode" element={<TraceQrPage />} />
+
+            {/* UI 05 - UI 06: Xác thực */}
+            <Route path="/dang-nhap" element={<LoginPage />} />
+            <Route path="/dang-ky" element={<RegisterPage />} />
+            <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
+
+            {/* UI 07 - UI 09: Khách hàng */}
+            <Route path="/gio-hang" element={<CartCheckoutPage />} />
+            <Route path="/thanh-toan" element={<CartCheckoutPage />} />
+            <Route
+              path="/tai-khoan/don-hang"
+              element={
+                <RequireAuth roles={['Customer']}>
+                  <MyOrdersPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/tai-khoan/ho-so"
+              element={
+                <RequireAuth>
+                  <ProfileAndReportPage defaultTab="profile" />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/bao-cao-vi-pham"
+              element={
+                <RequireAuth roles={['Customer']}>
+                  <ProfileAndReportPage defaultTab="report" />
+                </RequireAuth>
+              }
+            />
+
+            {/* Placeholder cho Đợt 2 (9.3) & Đợt 3 (9.4) */}
+            <Route path="/htx/*" element={<RequireAuth roles={['Cooperative']}><ComingNext title="Kênh Hợp tác xã (Mục 9.3)" /></RequireAuth>} />
+            <Route path="/nhan-vien/*" element={<RequireAuth roles={['Staff']}><ComingNext title="Kênh Nhân viên kiểm duyệt (Mục 9.4)" /></RequireAuth>} />
+            <Route path="/admin/*" element={<RequireAuth roles={['Admin']}><ComingNext title="Kênh Quản trị viên (Mục 9.4)" /></RequireAuth>} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
