@@ -86,3 +86,18 @@ public sealed class CooperativeRepository(AppDbContext db) : EfRepository<Cooper
     public Task<Cooperative?> GetByOwnerAsync(Guid ownerUserId, CancellationToken ct = default) =>
         Db.Cooperatives.FirstOrDefaultAsync(c => c.OwnerUserId == ownerUserId, ct);
 }
+
+public sealed class ProductModerationRepository(AppDbContext db) : EfRepository<Product>(db), IProductModerationRepository
+{
+    public async Task<IReadOnlyList<Product>> GetPendingAsync(CancellationToken ct = default) =>
+        await Db.Products.AsNoTracking()
+            .Where(p => p.ApprovalStatus == ApprovalStatus.Pending)
+            .OrderBy(p => p.Name)
+            .ToListAsync(ct);
+
+    public Task<Certification?> GetLatestCertAsync(Guid productId, CancellationToken ct = default) =>
+        Db.Certifications.AsNoTracking()
+            .Where(c => c.ProductId == productId)
+            .OrderByDescending(c => c.ExpiresAt)
+            .FirstOrDefaultAsync(ct);
+}

@@ -14,3 +14,5 @@ public sealed record CreateProductWithCertRequest(
     string DocumentUrl);
 
 public sealed record UpdateProductRequest(string Name, decimal UnitPrice, string Unit);
+
+public sealed record RejectProductRequest(string Reason);

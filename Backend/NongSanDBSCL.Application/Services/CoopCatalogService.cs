@@ -7,7 +7,7 @@ namespace NongSanDBSCL.Application.Services;
 
 public sealed class CoopCatalogService(
     ICooperativeRepository coops,
-    IRepository<Product> products,
+    IProductModerationRepository products,
     IRepository<Certification> certs,
     IUnitOfWork uow)
 {
@@ -59,6 +59,33 @@ public sealed class CoopCatalogService(
         }
 
         product.UpdateInfo(req.Name, req.UnitPrice, req.Unit);
+        await uow.SaveChangesAsync(ct);
+    }
+
+    public Task<IReadOnlyList<Product>> GetPendingProductsAsync(CancellationToken ct = default) =>
+    products.GetPendingAsync(ct);
+
+    public async Task ApproveProductAsync(Guid staffId, Guid productId, CancellationToken ct = default)
+    {
+        var product = await products.GetByIdAsync(productId, ct)
+            ?? throw new DomainException("Không tìm thấy sản phẩm.");
+
+        var cert = await products.GetLatestCertAsync(productId, ct);
+        if (cert is null || !cert.IsValidOn(DateOnly.FromDateTime(DateTime.UtcNow)))
+        {
+            throw new DomainException("Sản phẩm không có chứng nhận hợp lệ hoặc chứng nhận đã hết hạn.");
+        }
+
+        product.Approve(staffId);
+        await uow.SaveChangesAsync(ct);
+    }
+
+    public async Task RejectProductAsync(Guid staffId, Guid productId, RejectProductRequest req, CancellationToken ct = default)
+    {
+        var product = await products.GetByIdAsync(productId, ct)
+            ?? throw new DomainException("Không tìm thấy sản phẩm.");
+
+        product.Reject(staffId, req.Reason);
         await uow.SaveChangesAsync(ct);
     }
 }

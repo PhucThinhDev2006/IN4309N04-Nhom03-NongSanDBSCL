@@ -40,3 +40,9 @@ public interface IUnitOfWork
     Task<int> SaveChangesAsync(CancellationToken ct = default);
     Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken ct = default);
 }
+
+public interface IProductModerationRepository : IRepository<Product>
+{
+    Task<IReadOnlyList<Product>> GetPendingAsync(CancellationToken ct = default);
+    Task<Certification?> GetLatestCertAsync(Guid productId, CancellationToken ct = default);
+}
