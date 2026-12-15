@@ -59,3 +59,8 @@ public interface IReviewRepository : IRepository<Review>
     Task<bool> ExistsAsync(Guid orderId, Guid productId, CancellationToken ct = default);
     Task<IReadOnlyList<Review>> GetByProductAsync(Guid productId, CancellationToken ct = default);
 }
+
+public interface IViolationReportRepository : IRepository<ViolationReport>
+{
+    Task<IReadOnlyList<ViolationReport>> GetOpenAsync(CancellationToken ct = default);
+}

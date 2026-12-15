@@ -166,3 +166,12 @@ public sealed class ReviewRepository(AppDbContext db) : EfRepository<Review>(db)
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(ct);
 }
+
+public sealed class ViolationReportRepository(AppDbContext db) : EfRepository<ViolationReport>(db), IViolationReportRepository
+{
+    public async Task<IReadOnlyList<ViolationReport>> GetOpenAsync(CancellationToken ct = default) =>
+        await Db.ViolationReports.AsNoTracking()
+            .Where(v => v.Status == ViolationReportStatus.Open)
+            .OrderByDescending(v => v.CreatedAt)
+            .ToListAsync(ct);
+}
