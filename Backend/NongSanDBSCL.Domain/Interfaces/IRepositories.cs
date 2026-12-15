@@ -28,12 +28,18 @@ public interface IHarvestBatchRepository : IRepository<HarvestBatch>
     Task<HarvestBatch?> GetByCodeWithLogsAsync(string batchCode, CancellationToken ct = default);
     Task<bool> HasOrdersAsync(Guid batchId, CancellationToken ct = default);
     Task<IReadOnlyList<HarvestBatch>> GetByCooperativeAsync(Guid cooperativeId, CancellationToken ct = default);
+    Task<bool> TryDeductStockAtomicAsync(Guid batchId, int quantity, CancellationToken ct = default);
+    Task RestoreStockAtomicAsync(Guid batchId, int quantity, CancellationToken ct = default);
 }
 
 public interface IOrderRepository : IRepository<Order>
 {
     Task<Order?> GetByIdempotencyKeyAsync(Guid customerId, string idempotencyKey, CancellationToken ct = default);
     Task<Order?> GetWithItemsAsync(Guid id, CancellationToken ct = default);
+    Task<IReadOnlyList<Order>> GetByCustomerAsync(Guid customerId, OrderStatus? status, CancellationToken ct = default);
+    Task<IReadOnlyList<Order>> GetByCooperativeAsync(Guid cooperativeId, OrderStatus? status, CancellationToken ct = default);
+    Task<IReadOnlyList<Order>> GetAllReadOnlyAsync(OrderStatus? status, CancellationToken ct = default);
+    Task<bool> BelongsToCooperativeAsync(Guid orderId, Guid cooperativeId, CancellationToken ct = default);
 }
 
 public interface IUnitOfWork
@@ -46,4 +52,10 @@ public interface IProductModerationRepository : IRepository<Product>
 {
     Task<IReadOnlyList<Product>> GetPendingAsync(CancellationToken ct = default);
     Task<Certification?> GetLatestCertAsync(Guid productId, CancellationToken ct = default);
+}
+
+public interface IReviewRepository : IRepository<Review>
+{
+    Task<bool> ExistsAsync(Guid orderId, Guid productId, CancellationToken ct = default);
+    Task<IReadOnlyList<Review>> GetByProductAsync(Guid productId, CancellationToken ct = default);
 }
