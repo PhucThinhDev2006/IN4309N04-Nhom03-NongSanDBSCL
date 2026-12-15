@@ -1,6 +1,13 @@
 using NongSanDBSCL.Domain.Entities;
+using NongSanDBSCL.Domain.Enums;
 
 namespace NongSanDBSCL.Domain.Interfaces;
+
+public interface ICooperativeRepository : IRepository<Cooperative>
+{
+    Task<IReadOnlyList<Cooperative>> GetByProvinceAsync(MekongProvince? province, CancellationToken ct = default);
+    Task<Cooperative?> GetByOwnerAsync(Guid ownerUserId, CancellationToken ct = default);
+}
 
 public interface IRepository<T> where T : class
 {
