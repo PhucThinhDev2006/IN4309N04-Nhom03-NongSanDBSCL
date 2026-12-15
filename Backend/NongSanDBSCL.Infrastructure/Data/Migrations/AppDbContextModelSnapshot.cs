@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214090849_InitialCreate";
+    public override string LastMigrationId => "20261214095903_AddAuthTokensToUser";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -372,6 +372,18 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("nvarchar(20)");
+
+                b.Property<DateTime?>("RefreshTokenExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("RefreshTokenHash")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTime?>("ResetTokenExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ResetTokenHash")
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<int>("Role")
                     .HasColumnType("int");
