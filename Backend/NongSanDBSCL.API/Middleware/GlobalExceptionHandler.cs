@@ -12,6 +12,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         var (status, title, detail) = ex switch
         {
             DomainException => (StatusCodes.Status400BadRequest, "Lỗi nghiệp vụ", ex.Message),
+            ConflictException => (StatusCodes.Status409Conflict, "Xung đột tồn kho", ex.Message),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Xung đột dữ liệu", "Dữ liệu vừa thay đổi hoặc sản phẩm đã hết hàng, vui lòng thử lại."),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Không có quyền truy cập", ex.Message),
             _ => (StatusCodes.Status500InternalServerError, "Lỗi hệ thống", "Đã xảy ra lỗi ngoài ý muốn.")

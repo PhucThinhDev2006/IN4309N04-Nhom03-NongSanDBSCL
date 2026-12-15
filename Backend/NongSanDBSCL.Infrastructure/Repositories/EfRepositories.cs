@@ -48,6 +48,18 @@ public sealed class HarvestBatchRepository(AppDbContext db) : EfRepository<Harve
         where p.CooperativeId == cooperativeId
         orderby b.BatchCode
         select b).ToListAsync(ct);
+    
+     // Câu UPDATE nguyên tử trên SQL Server: khóa cấp dòng, chỉ trừ khi Status=OnSale và đủ tồn kho
+    public async Task<bool> TryDeductStockAtomicAsync(Guid batchId, int quantity, CancellationToken ct = default)
+    {
+        var affected = await Db.HarvestBatches
+            .Where(b => b.Id == batchId && b.Status == BatchStatus.OnSale && b.AvailableQuantity >= quantity)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(b => b.AvailableQuantity, b => b.AvailableQuantity - quantity)
+                .SetProperty(b => b.Status, b => b.AvailableQuantity - quantity == 0 ? BatchStatus.SoldOut : BatchStatus.OnSale),
+                ct);
+        return affected == 1;
+    }
 }
 
 public sealed class OrderRepository(AppDbContext db) : EfRepository<Order>(db), IOrderRepository

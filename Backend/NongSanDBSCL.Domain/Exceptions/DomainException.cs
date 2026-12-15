@@ -1,3 +1,5 @@
 namespace NongSanDBSCL.Domain.Exceptions;
 
 public sealed class DomainException(string message) : Exception(message);
+
+public sealed class ConflictException(string message) : Exception(message);
