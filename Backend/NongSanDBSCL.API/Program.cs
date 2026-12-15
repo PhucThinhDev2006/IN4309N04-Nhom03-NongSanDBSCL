@@ -41,3 +41,4 @@ app.UseAuthorization();
 app.MapGet("/healthz", () => Results.Ok(new { status = "ok", utc = DateTime.UtcNow }));
 app.MapControllers();
 app.Run();
+public partial class Program;

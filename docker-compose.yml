@@ -6,9 +6,9 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: "Developer"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-Dbscl@Strong2026!}"
     ports:
-      - "${MSSQL_PORT:-1433}:1433"
+      - "${MSSQL_PORT:-1434}:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
     healthcheck:
@@ -17,6 +17,36 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  api:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    container_name: nongsandbscl-api
+    restart: unless-stopped
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=NongSanDBSCL;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Dbscl@Strong2026!};TrustServerCertificate=True;"
+      Cors__AllowedOrigins__0: "http://localhost:5173"
+      Cors__AllowedOrigins__1: "http://localhost:8080"
+    ports:
+      - "5266:8080"
+
+  web:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: "http://localhost:5266"
+    container_name: nongsandbscl-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
 
 volumes:
   sqlserver_data:
