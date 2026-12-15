@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NongSanDBSCL.Domain.Entities;
 using NongSanDBSCL.Domain.Interfaces;
 using NongSanDBSCL.Infrastructure.Data;
+using NongSanDBSCL.Domain.Enums;
 
 namespace NongSanDBSCL.Infrastructure.Repositories;
 
@@ -68,4 +69,35 @@ public sealed class EfUnitOfWork(AppDbContext db) : IUnitOfWork
             await tx.CommitAsync(ct);
         });
     }
+}
+
+public sealed class CooperativeRepository(AppDbContext db) : EfRepository<Cooperative>(db), ICooperativeRepository
+{
+    public async Task<IReadOnlyList<Cooperative>> GetByProvinceAsync(MekongProvince? province, CancellationToken ct = default)
+    {
+        var query = Db.Cooperatives.AsNoTracking();
+        if (province.HasValue)
+        {
+            query = query.Where(c => c.Province == province.Value);
+        }
+        return await query.OrderBy(c => c.Name).ToListAsync(ct);
+    }
+
+    public Task<Cooperative?> GetByOwnerAsync(Guid ownerUserId, CancellationToken ct = default) =>
+        Db.Cooperatives.FirstOrDefaultAsync(c => c.OwnerUserId == ownerUserId, ct);
+}
+
+public sealed class ProductModerationRepository(AppDbContext db) : EfRepository<Product>(db), IProductModerationRepository
+{
+    public async Task<IReadOnlyList<Product>> GetPendingAsync(CancellationToken ct = default) =>
+        await Db.Products.AsNoTracking()
+            .Where(p => p.ApprovalStatus == ApprovalStatus.Pending)
+            .OrderBy(p => p.Name)
+            .ToListAsync(ct);
+
+    public Task<Certification?> GetLatestCertAsync(Guid productId, CancellationToken ct = default) =>
+        Db.Certifications.AsNoTracking()
+            .Where(c => c.ProductId == productId)
+            .OrderByDescending(c => c.ExpiresAt)
+            .FirstOrDefaultAsync(ct);
 }

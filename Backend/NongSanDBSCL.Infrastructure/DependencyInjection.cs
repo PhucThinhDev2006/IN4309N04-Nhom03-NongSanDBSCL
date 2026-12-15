@@ -30,6 +30,12 @@ public static class DependencyInjection
 
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddScoped<AuthService>();
+
+        services.AddScoped<ICooperativeRepository, CooperativeRepository>();
+
+        services.AddScoped<CoopCatalogService>();
+
+        services.AddScoped<IProductModerationRepository, ProductModerationRepository>();
         return services;
     }
 }

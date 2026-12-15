@@ -140,7 +140,21 @@ public sealed class Product
             Unit = unit.Trim() 
         };
     }
-
+    public void UpdateInfo(string name, decimal unitPrice, string unit)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new DomainException("Tên sản phẩm không được để trống.");
+        }
+        if (unitPrice <= 0)
+        {
+            throw new DomainException("Đơn giá phải lớn hơn 0.");
+        }
+        Name = name.Trim();
+        UnitPrice = unitPrice;
+        Unit = unit.Trim();
+        ApprovalStatus = ApprovalStatus.Pending; // Sửa phải chờ duyệt
+    }
     public void Approve(Guid staffId) { ApprovalStatus = ApprovalStatus.Approved; ApprovedByStaffId = staffId; RejectReason = null; }
     public void Reject(Guid staffId, string reason)
     {
