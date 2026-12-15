@@ -12,6 +12,7 @@ public sealed class OrderService(
     IHarvestBatchRepository batches,
     IProductModerationRepository products,
     ICooperativeRepository coops,
+    IReviewRepository reviews,
     IShippingFeeStrategy shipping,
     ICommissionPolicy commission,
     IUnitOfWork uow)
@@ -149,4 +150,36 @@ public sealed class OrderService(
         o.Id, o.Status.ToString(), o.ShippingAddress,
         o.Subtotal, o.ShippingFee, o.CommissionFee, o.TotalAmount, o.CreatedAt,
         o.Items.Select(i => new OrderItemResponse(i.BatchId, i.ProductId, i.Quantity, i.UnitPrice)).ToList());
+    
+        public async Task<Guid> CreateReviewAsync(Guid customerId, Guid orderId, CreateReviewRequest req, CancellationToken ct = default)
+    {
+        var order = await orders.GetWithItemsAsync(orderId, ct)
+            ?? throw new DomainException("Không tìm thấy đơn hàng.");
+
+        if (order.CustomerId != customerId)
+        {
+            throw new UnauthorizedAccessException("Bạn không có quyền đánh giá đơn hàng của người khác.");
+        }
+
+        if (!order.Items.Any(i => i.ProductId == req.ProductId))
+        {
+            throw new DomainException("Sản phẩm này không thuộc đơn hàng của bạn.");
+        }
+
+        if (await reviews.ExistsAsync(orderId, req.ProductId, ct))
+        {
+            throw new DomainException("Bạn đã đánh giá sản phẩm này trong đơn hàng rồi.");
+        }
+
+        // Review.Create tự kiểm tra order.Status == Completed và rating 1..5
+        var review = Review.Create(orderId, req.ProductId, customerId, req.Rating, req.Comment, order.Status);
+        await reviews.AddAsync(review, ct);
+        await uow.SaveChangesAsync(ct);
+        return review.Id;
+    }
+
+    public async Task<IReadOnlyList<ReviewResponse>> GetProductReviewsAsync(Guid productId, CancellationToken ct = default) =>
+        (await reviews.GetByProductAsync(productId, ct))
+            .Select(r => new ReviewResponse(r.Id, r.ProductId, r.CustomerId, r.Rating, r.Comment, r.CreatedAt))
+            .ToList();
 }

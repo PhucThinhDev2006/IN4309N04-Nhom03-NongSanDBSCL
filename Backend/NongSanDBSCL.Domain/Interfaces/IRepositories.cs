@@ -53,3 +53,9 @@ public interface IProductModerationRepository : IRepository<Product>
     Task<IReadOnlyList<Product>> GetPendingAsync(CancellationToken ct = default);
     Task<Certification?> GetLatestCertAsync(Guid productId, CancellationToken ct = default);
 }
+
+public interface IReviewRepository : IRepository<Review>
+{
+    Task<bool> ExistsAsync(Guid orderId, Guid productId, CancellationToken ct = default);
+    Task<IReadOnlyList<Review>> GetByProductAsync(Guid productId, CancellationToken ct = default);
+}

@@ -19,3 +19,6 @@ public sealed record OrderResponse(
     decimal TotalAmount,
     DateTime CreatedAt,
     IReadOnlyList<OrderItemResponse> Items);
+
+public sealed record CreateReviewRequest(Guid ProductId, int Rating, string Comment);
+public sealed record ReviewResponse(Guid Id, Guid ProductId, Guid CustomerId, int Rating, string Comment, DateTime CreatedAt);

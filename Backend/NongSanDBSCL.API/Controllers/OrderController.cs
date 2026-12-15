@@ -72,4 +72,14 @@ public sealed class OrdersController(OrderService orders) : ControllerBase
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     public async Task<ActionResult<IReadOnlyList<OrderResponse>>> GetAllForAdmin([FromQuery] OrderStatus? status, CancellationToken ct)
         => Ok(await orders.GetAllOrdersForAdminAsync(status, ct));
+    
+    [HttpPost("{orderId:guid}/reviews")]
+    [Authorize(Policy = AuthPolicies.CustomerOnly)]
+    public async Task<IActionResult> CreateReview(Guid orderId, CreateReviewRequest req, CancellationToken ct)
+        => Created("", new { reviewId = await orders.CreateReviewAsync(CurrentUserId, orderId, req, ct) });
+
+    [HttpGet("/api/products/{productId:guid}/reviews")]
+    [AllowAnonymous]
+    public async Task<ActionResult<IReadOnlyList<ReviewResponse>>> GetProductReviews(Guid productId, CancellationToken ct)
+        => Ok(await orders.GetProductReviewsAsync(productId, ct));
 }

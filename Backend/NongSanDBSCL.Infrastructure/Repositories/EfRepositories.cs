@@ -154,3 +154,15 @@ public sealed class ProductModerationRepository(AppDbContext db) : EfRepository<
             .OrderByDescending(c => c.ExpiresAt)
             .FirstOrDefaultAsync(ct);
 }
+
+public sealed class ReviewRepository(AppDbContext db) : EfRepository<Review>(db), IReviewRepository
+{
+    public Task<bool> ExistsAsync(Guid orderId, Guid productId, CancellationToken ct = default) =>
+        Db.Reviews.AnyAsync(r => r.OrderId == orderId && r.ProductId == productId, ct);
+
+    public async Task<IReadOnlyList<Review>> GetByProductAsync(Guid productId, CancellationToken ct = default) =>
+        await Db.Reviews.AsNoTracking()
+            .Where(r => r.ProductId == productId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(ct);
+}
