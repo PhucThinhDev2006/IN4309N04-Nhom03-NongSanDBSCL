@@ -116,6 +116,45 @@ public sealed class AuthService(
         await uow.SaveChangesAsync(ct);
     }
 
+        public async Task<ProfileResponse> GetProfileAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct)
+            ?? throw new DomainException("Không tìm thấy tài khoản.");
+        return new ProfileResponse(user.Id, user.Email, user.FullName, user.Phone, user.Role.ToString(), user.Status.ToString());
+    }
+
+    public async Task UpdateProfileAsync(Guid userId, UpdateProfileRequest req, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(req.FullName))
+        {
+            throw new DomainException("Họ tên không được để trống.");
+        }
+
+        var user = await users.GetByIdAsync(userId, ct)
+            ?? throw new DomainException("Không tìm thấy tài khoản.");
+
+        user.UpdateProfile(req.FullName, req.Phone);
+        await uow.SaveChangesAsync(ct);
+    }
+
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest req, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct)
+            ?? throw new DomainException("Không tìm thấy tài khoản.");
+
+        if (!hasher.Verify(req.CurrentPassword, user.PasswordHash))
+        {
+            throw new DomainException("Mật khẩu hiện tại không đúng.");
+        }
+        if (req.NewPassword.Length < 6)
+        {
+            throw new DomainException("Mật khẩu mới phải có ít nhất 6 ký tự.");
+        }
+
+        user.ChangePassword(hasher.Hash(req.NewPassword));
+        user.RevokeRefreshToken(); // Đổi mật khẩu xong thu hồi phiên cũ
+        await uow.SaveChangesAsync(ct);
+    }
     private async Task<AuthResponse> IssueTokensAsync(User user, CancellationToken ct)
     {
         var access = jwt.GenerateAccessToken(user);
