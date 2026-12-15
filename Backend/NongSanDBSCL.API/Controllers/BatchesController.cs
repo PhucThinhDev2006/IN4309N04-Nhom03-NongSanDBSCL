@@ -1,0 +1,31 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using NongSanDBSCL.API.Security;
+using NongSanDBSCL.Application.DTOs;
+using NongSanDBSCL.Application.Services;
+
+namespace NongSanDBSCL.API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Policy = AuthPolicies.CoopOnly)]
+public sealed class BatchesController(TraceabilityService trace) : ControllerBase
+{
+    private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateBatchRequest req, CancellationToken ct)
+        => Created("", new { batchId = await trace.CreateBatchAsync(CurrentUserId, req, ct) });
+
+    [HttpGet("me")]
+    public async Task<ActionResult<IReadOnlyList<BatchSummaryResponse>>> GetMine(CancellationToken ct)
+        => Ok(await trace.GetMyBatchesAsync(CurrentUserId, ct));
+
+    [HttpDelete("{batchId:guid}")]
+    public async Task<IActionResult> Delete(Guid batchId, CancellationToken ct)
+    {
+        await trace.DeleteBatchAsync(CurrentUserId, batchId, ct);
+        return NoContent();
+    }
+}

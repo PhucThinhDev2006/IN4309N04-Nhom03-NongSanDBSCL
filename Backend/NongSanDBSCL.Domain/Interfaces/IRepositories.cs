@@ -27,6 +27,7 @@ public interface IHarvestBatchRepository : IRepository<HarvestBatch>
     Task<HarvestBatch?> GetWithLogsAsync(Guid id, CancellationToken ct = default);
     Task<HarvestBatch?> GetByCodeWithLogsAsync(string batchCode, CancellationToken ct = default);
     Task<bool> HasOrdersAsync(Guid batchId, CancellationToken ct = default);
+    Task<IReadOnlyList<HarvestBatch>> GetByCooperativeAsync(Guid cooperativeId, CancellationToken ct = default);
 }
 
 public interface IOrderRepository : IRepository<Order>
