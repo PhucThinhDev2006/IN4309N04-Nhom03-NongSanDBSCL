@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, Lock, Unlock, UserPlus, X } from 'lucide-react';
+import { CheckCircle2, Lock, Search, Unlock, UserPlus, X } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import { motionTokens } from '../../lib/motionTokens';
 import { StatusView } from '../../components/StatusView';
@@ -14,11 +14,19 @@ interface UserRow {
   status: string;
 }
 
-const ROLE_LABELS: Record<string, string> = {
-  Customer: 'Khách hàng',
-  Cooperative: 'Hợp tác xã',
-  Staff: 'Nhân viên kiểm duyệt',
-  Admin: 'Quản trị viên',
+const ROLE_TABS = [
+  { key: '', label: 'Tất cả' },
+  { key: 'Customer', label: 'Khách hàng' },
+  { key: 'Cooperative', label: 'Hợp tác xã' },
+  { key: 'Staff', label: 'Nhân viên' },
+  { key: 'Admin', label: 'Quản trị viên' },
+] as const;
+
+const ROLE_META: Record<string, { label: string; tone: string }> = {
+  Customer: { label: 'Khách hàng', tone: 'bg-mist text-ink' },
+  Cooperative: { label: 'Hợp tác xã', tone: 'bg-primary-soft text-primary' },
+  Staff: { label: 'Nhân viên kiểm duyệt', tone: 'bg-sky-50 text-sky-700' },
+  Admin: { label: 'Quản trị viên', tone: 'bg-amber-soft text-amber-warn' },
 };
 
 const STATUS_LABELS: Record<string, { label: string; tone: string }> = {
@@ -27,10 +35,14 @@ const STATUS_LABELS: Record<string, { label: string; tone: string }> = {
   Suspended: { label: 'Đã tạm khóa', tone: 'bg-recall-soft text-recall border-red-200' },
 };
 
-/* UI 18 — Quản lý Tài khoản & Độc quyền Cấp tài khoản Nhân viên */
+const PAGE_SIZE = 8;
+
+/* UI 18 — Quản lý Người dùng & Hợp tác xã (chuẩn bố cục Stitch: tab vai trò, tìm kiếm, phân trang) */
 export function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [roleFilter, setRoleFilter] = useState('');
+  const [roleTab, setRoleTab] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -46,9 +58,7 @@ export function AdminUsersPage() {
     setLoading(true);
     setError(null);
     api
-      .get<UserRow[]>('/api/admin/users', {
-        params: roleFilter ? { role: Number(roleFilter) } : undefined,
-      })
+      .get<UserRow[]>('/api/admin/users')
       .then((res) => setUsers(res.data))
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
@@ -56,8 +66,11 @@ export function AdminUsersPage() {
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roleFilter]);
+  }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [roleTab, search]);
 
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +88,7 @@ export function AdminUsersPage() {
       setEmail('');
       setPhone('');
       setPassword('');
-      setNotice('Đã tạo tài khoản Nhân viên kiểm duyệt mới thành công.');
+      setNotice('Đã cấp tài khoản Nhân viên kiểm duyệt mới thành công.');
       load();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -98,29 +111,49 @@ export function AdminUsersPage() {
     }
   };
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleTab && u.role !== roleTab) return false;
+      if (!q) return true;
+      return (
+        u.fullName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.phone.toLowerCase().includes(q)
+      );
+    });
+  }, [users, roleTab, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageUsers = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Header + Search + Nút cấp tài khoản Nhân viên */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Quản trị nhân sự &amp; an ninh</p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-ink">Quản lý Tài khoản Hệ thống</h1>
+          <h1 className="font-display text-2xl font-bold text-ink">Người dùng &amp; Hợp tác xã</h1>
+          <p className="mt-0.5 text-xs text-slate-muted">
+            Quản lý tài khoản toàn sàn, cấp quyền Nhân viên kiểm duyệt và kiểm soát trạng thái truy cập.
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="h-10 rounded-xl border border-hairline bg-surface px-3.5 text-sm outline-none focus:border-primary"
-          >
-            <option value="">Tất cả vai trò</option>
-            <option value="1">Khách hàng</option>
-            <option value="2">Hợp tác xã</option>
-            <option value="3">Nhân viên kiểm duyệt</option>
-            <option value="4">Quản trị viên</option>
-          </select>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-muted" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm tên, email, số điện thoại..."
+              className="h-10 w-full rounded-xl border border-hairline bg-surface pl-10 pr-3 text-xs text-ink outline-none focus:border-primary"
+            />
+          </div>
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-xs hover:bg-primary-hover"
           >
             <UserPlus className="h-4 w-4" /> Tạo tài khoản Nhân viên
           </button>
@@ -133,81 +166,176 @@ export function AdminUsersPage() {
         </p>
       )}
 
-      {/* 4 thẻ thống kê nhanh tài khoản */}
+      {/* 4 KPI cards */}
       {!loading && !error && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             { label: 'Tổng tài khoản', val: users.length, tone: 'text-ink' },
-            { label: 'Hợp tác xã', val: users.filter((u) => u.role === 'Cooperative').length, tone: 'text-primary' },
+            { label: 'Hợp tác xã đối tác', val: users.filter((u) => u.role === 'Cooperative').length, tone: 'text-primary' },
             { label: 'Nhân viên kiểm duyệt', val: users.filter((u) => u.role === 'Staff').length, tone: 'text-sky-700' },
             { label: 'Đang bị tạm khóa', val: users.filter((u) => u.status === 'Suspended').length, tone: 'text-recall' },
           ].map((s) => (
-            <div key={s.label} className="rounded-xl border border-hairline bg-surface px-4 py-3">
-              <p className="text-[11px] font-medium text-slate-muted">{s.label}</p>
-              <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${s.tone}`}>{s.val}</p>
+            <div key={s.label} className="rounded-2xl border border-hairline bg-surface px-5 py-4 shadow-2xs">
+              <p className="text-xs font-medium text-slate-muted">{s.label}</p>
+              <p className={`mt-2 font-mono text-2xl font-bold tabular-nums ${s.tone}`}>{s.val}</p>
             </div>
           ))}
         </div>
       )}
 
-      <StatusView loading={loading} error={error} empty={!loading && !error && users.length === 0} />
+      <StatusView loading={loading} error={error} empty={false} />
 
-      {!loading && users.length > 0 && (
-        <div className="overflow-x-auto rounded-2xl border border-hairline bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-hairline bg-mist/60 text-xs uppercase text-slate-muted">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Người dùng</th>
-                <th className="px-5 py-3 font-semibold">Số điện thoại</th>
-                <th className="px-5 py-3 font-semibold">Vai trò</th>
-                <th className="px-5 py-3 font-semibold">Trạng thái</th>
-                <th className="px-5 py-3 text-right font-semibold">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline">
-              {users.map((u) => {
-                const st = STATUS_LABELS[u.status] ?? { label: u.status, tone: 'bg-mist text-slate-muted border-hairline' };
-                return (
-                  <tr key={u.userId} className="hover:bg-canvas/60">
-                    <td className="px-5 py-4">
-                      <p className="font-semibold text-ink">{u.fullName}</p>
-                      <p className="font-mono text-xs text-slate-muted">{u.email}</p>
-                    </td>
-                    <td className="px-5 py-4 font-mono text-xs text-slate-muted">{u.phone}</td>
-                    <td className="px-5 py-4 text-xs font-semibold text-ink">{ROLE_LABELS[u.role] ?? u.role}</td>
-                    <td className="px-5 py-4">
-                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${st.tone}`}>
-                        {st.label}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      {u.role !== 'Admin' && (
-                        <button
-                          type="button"
-                          onClick={() => toggleStatus(u)}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                            u.status === 'Suspended'
-                              ? 'border-emerald-200 bg-primary-soft text-primary hover:bg-primary hover:text-white'
-                              : 'border-red-200 bg-recall-soft text-recall hover:bg-recall hover:text-white'
-                          }`}
-                        >
-                          {u.status === 'Suspended' ? (
-                            <>
-                              <Unlock className="h-3.5 w-3.5" /> Mở khóa
-                            </>
-                          ) : (
-                            <>
-                              <Lock className="h-3.5 w-3.5" /> Tạm khóa
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </td>
+      {/* Khối Tab vai trò + Bảng tài khoản + Phân trang */}
+      {!loading && !error && (
+        <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+          <div className="flex items-center gap-1 overflow-x-auto border-b border-hairline px-4 pt-2">
+            {ROLE_TABS.map((tab) => {
+              const active = roleTab === tab.key;
+              const count = tab.key ? users.filter((u) => u.role === tab.key).length : users.length;
+              return (
+                <button
+                  key={tab.key || 'all'}
+                  type="button"
+                  onClick={() => setRoleTab(tab.key)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 py-3 text-xs font-semibold transition-colors ${
+                    active ? 'border-primary text-primary' : 'border-transparent text-slate-muted hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                  <span className="rounded-full bg-mist px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-muted">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {pageUsers.length === 0 ? (
+            <p className="px-6 py-12 text-center text-sm text-slate-muted">
+              Không tìm thấy tài khoản nào khớp bộ lọc.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-hairline bg-mist/40 text-xs text-slate-muted">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Người dùng</th>
+                    <th className="px-5 py-3 font-semibold">Số điện thoại</th>
+                    <th className="px-5 py-3 font-semibold">Vai trò</th>
+                    <th className="px-5 py-3 font-semibold">Trạng thái</th>
+                    <th className="px-5 py-3 text-right font-semibold">Thao tác</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {pageUsers.map((u) => {
+                    const st = STATUS_LABELS[u.status] ?? {
+                      label: u.status,
+                      tone: 'bg-mist text-slate-muted border-hairline',
+                    };
+                    const rm = ROLE_META[u.role] ?? { label: u.role, tone: 'bg-mist text-ink' };
+                    const initials = u.fullName
+                      .split(' ')
+                      .filter(Boolean)
+                      .slice(-2)
+                      .map((w) => w[0]?.toUpperCase())
+                      .join('');
+                    return (
+                      <tr key={u.userId} className="hover:bg-canvas/60">
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft font-mono text-xs font-bold text-primary">
+                              {initials || 'U'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-ink">{u.fullName}</p>
+                              <p className="truncate font-mono text-[11px] text-slate-muted">{u.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5 font-mono text-xs text-slate-muted">{u.phone}</td>
+                        <td className="px-5 py-3.5">
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${rm.tone}`}>
+                            {rm.label}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${st.tone}`}>
+                            ● {st.label}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          {u.role !== 'Admin' ? (
+                            <button
+                              type="button"
+                              onClick={() => toggleStatus(u)}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                                u.status === 'Suspended'
+                                  ? 'border-emerald-200 bg-primary-soft text-primary hover:bg-primary hover:text-white'
+                                  : 'border-red-200 bg-recall-soft text-recall hover:bg-recall hover:text-white'
+                              }`}
+                            >
+                              {u.status === 'Suspended' ? (
+                                <>
+                                  <Unlock className="h-3.5 w-3.5" /> Mở khóa
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="h-3.5 w-3.5" /> Tạm khóa
+                                </>
+                              )}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-muted">Bảo vệ hệ thống</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {filtered.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-3.5 text-xs text-slate-muted">
+              <span>
+                Hiển thị <strong className="text-ink">{pageUsers.length}</strong> trên{' '}
+                <strong className="text-ink">{filtered.length}</strong> tài khoản
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded-lg border border-hairline bg-surface px-2.5 py-1 font-semibold text-ink hover:bg-mist disabled:opacity-40"
+                >
+                  Trước
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    className={`h-7 w-7 rounded-lg font-mono text-xs font-bold ${
+                      p === safePage
+                        ? 'bg-primary text-white'
+                        : 'border border-hairline bg-surface text-ink hover:bg-mist'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="rounded-lg border border-hairline bg-surface px-2.5 py-1 font-semibold text-ink hover:bg-mist disabled:opacity-40"
+                >
+                  Sau
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
