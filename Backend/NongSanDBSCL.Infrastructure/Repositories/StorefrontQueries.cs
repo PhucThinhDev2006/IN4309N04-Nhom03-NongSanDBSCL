@@ -41,7 +41,10 @@ public sealed class StorefrontQueries(AppDbContext db) : IStorefrontQueries
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
             var kw = f.Search.Trim();
-            query = query.Where(x => x.p.Name.Contains(kw) || x.c.Name.Contains(kw));
+            // Chỉ lọc theo tên HTX khi người dùng chủ động gõ "HTX", tránh gõ "Xoài" ra hết sản phẩm của "HTX Xoài Cao Lãnh"
+            query = kw.StartsWith("HTX", StringComparison.OrdinalIgnoreCase)
+                ? query.Where(x => x.c.Name.Contains(kw))
+                : query.Where(x => x.p.Name.Contains(kw));
         }
 
         var total = await query.CountAsync(ct);
