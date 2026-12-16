@@ -37,8 +37,8 @@ logs/
 wwwroot/uploads/*
 !wwwroot/uploads/.gitkeep
 
-# ===== Ảnh sản phẩm tải cục bộ từ Pexels (không đẩy 1040 ảnh lên Git) =====
-Frontend/public/images/products/
+# ===== Bỏ qua file giữ chỗ .txt trong products/, chỉ đưa ảnh .jpg thật lên Git/Vercel =====
+Frontend/public/images/products/**/bo-4-anh-vao-day.txt
 
 # ===== Hệ điều hành & Editor =====
 .DS_Store
