@@ -24,6 +24,14 @@ export function CatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Đồng bộ khi người dùng gõ tìm kiếm mới trên thanh Header lúc đang ở sẵn trang /san-pham
+  useEffect(() => {
+    setSearch(searchParams.get('q') ?? '');
+    setProvince(searchParams.get('province') ?? '');
+    setCertType(searchParams.get('certType') ?? '');
+    setPage(1);
+  }, [searchParams]);
+
   useEffect(() => {
     setLoading(true);
     setError(null);
