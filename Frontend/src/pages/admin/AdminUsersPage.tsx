@@ -133,6 +133,23 @@ export function AdminUsersPage() {
         </p>
       )}
 
+      {/* 4 thẻ thống kê nhanh tài khoản */}
+      {!loading && !error && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: 'Tổng tài khoản', val: users.length, tone: 'text-ink' },
+            { label: 'Hợp tác xã', val: users.filter((u) => u.role === 'Cooperative').length, tone: 'text-primary' },
+            { label: 'Nhân viên kiểm duyệt', val: users.filter((u) => u.role === 'Staff').length, tone: 'text-sky-700' },
+            { label: 'Đang bị tạm khóa', val: users.filter((u) => u.status === 'Suspended').length, tone: 'text-recall' },
+          ].map((s) => (
+            <div key={s.label} className="rounded-xl border border-hairline bg-surface px-4 py-3">
+              <p className="text-[11px] font-medium text-slate-muted">{s.label}</p>
+              <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${s.tone}`}>{s.val}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <StatusView loading={loading} error={error} empty={!loading && !error && users.length === 0} />
 
       {!loading && users.length > 0 && (

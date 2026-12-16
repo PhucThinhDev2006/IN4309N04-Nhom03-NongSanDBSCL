@@ -68,6 +68,23 @@ export function CoopOrdersPage() {
         </p>
       )}
 
+      {/* 4 thẻ tóm tắt đơn hàng HTX */}
+      {!loading && !error && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: 'Tổng đơn', val: orders.length, tone: 'text-ink' },
+            { label: 'Chờ xác nhận', val: orders.filter((o) => o.status === 'Pending').length, tone: 'text-amber-warn' },
+            { label: 'Đang giao', val: orders.filter((o) => o.status === 'Shipping').length, tone: 'text-sky-700' },
+            { label: 'Hoàn thành', val: orders.filter((o) => o.status === 'Completed').length, tone: 'text-primary' },
+          ].map((s) => (
+            <div key={s.label} className="rounded-xl border border-hairline bg-surface px-4 py-3">
+              <p className="text-[11px] font-medium text-slate-muted">{s.label}</p>
+              <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${s.tone}`}>{s.val}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <StatusView loading={loading} error={error} empty={!loading && !error && orders.length === 0} emptyText="Chưa có đơn hàng nào." />
 
       {!loading && orders.length > 0 && (
