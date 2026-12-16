@@ -177,6 +177,23 @@ export function CoopBatchesPage() {
         </p>
       )}
 
+      {/* 4 thẻ tóm tắt trạng thái lô hàng */}
+      {!loading && !error && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: 'Tổng số lô', val: batches.length, tone: 'text-ink' },
+            { label: 'Đang mở bán', val: batches.filter((b) => b.status === 'OnSale').length, tone: 'text-primary' },
+            { label: 'Nháp / Canh tác', val: batches.filter((b) => b.status === 'Draft' || b.status === 'Growing').length, tone: 'text-amber-warn' },
+            { label: 'Đã thu hồi', val: batches.filter((b) => b.status === 'Recalled').length, tone: 'text-recall' },
+          ].map((s) => (
+            <div key={s.label} className="rounded-xl border border-hairline bg-surface px-4 py-3">
+              <p className="text-[11px] font-medium text-slate-muted">{s.label}</p>
+              <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${s.tone}`}>{s.val}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <StatusView loading={loading} error={error} empty={!loading && !error && batches.length === 0} emptyText="Chưa có lô thu hoạch nào. Hãy tạo lô đầu tiên." />
 
       {!loading && batches.length > 0 && (

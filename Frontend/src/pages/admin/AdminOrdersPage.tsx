@@ -51,6 +51,27 @@ export function AdminOrdersPage() {
         Chế độ giám sát — Quản trị viên chỉ có quyền xem để đối soát, tuyệt đối không chỉnh sửa hoặc hủy đơn hàng của khách.
       </div>
 
+      {/* 4 thẻ thống kê nhanh đơn toàn sàn */}
+      {!loading && !error && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: 'Tổng đơn toàn sàn', val: String(orders.length), tone: 'text-ink' },
+            { label: 'Chờ xác nhận', val: String(orders.filter((o) => o.status === 'Pending').length), tone: 'text-amber-warn' },
+            { label: 'Hoàn thành', val: String(orders.filter((o) => o.status === 'Completed').length), tone: 'text-primary' },
+            {
+              label: 'Tổng giá trị hiển thị',
+              val: formatVnd(orders.reduce((s, o) => s + o.totalAmount, 0)),
+              tone: 'text-primary',
+            },
+          ].map((s) => (
+            <div key={s.label} className="rounded-xl border border-hairline bg-surface px-4 py-3">
+              <p className="text-[11px] font-medium text-slate-muted">{s.label}</p>
+              <p className={`mt-1 font-mono text-lg font-bold tabular-nums ${s.tone}`}>{s.val}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <StatusView loading={loading} error={error} empty={!loading && !error && orders.length === 0} emptyText="Chưa có đơn hàng nào trên hệ thống." />
 
       {!loading && orders.length > 0 && (
