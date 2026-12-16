@@ -50,22 +50,22 @@ function RequireAuth({ roles, children }: { roles?: UserRoleName[]; children: Re
 }
 
 const COOP_NAV: NavItem[] = [
-  { to: '/htx', label: 'Tổng quan doanh thu', icon: <LayoutDashboard className="h-4 w-4" />, end: true },
-  { to: '/htx/san-pham', label: 'Hồ sơ & Nông sản', icon: <Award className="h-4 w-4" /> },
-  { to: '/htx/lo-hang', label: 'Lô hàng, Nhật ký & QR', icon: <QrCode className="h-4 w-4" /> },
-  { to: '/htx/don-hang', label: 'Đơn hàng COD', icon: <Package className="h-4 w-4" /> },
+  { to: '/htx', label: 'Tổng quan', icon: <LayoutDashboard className="h-4 w-4" />, end: true },
+  { to: '/htx/san-pham', label: 'Hồ sơ & Sản phẩm', icon: <Award className="h-4 w-4" /> },
+  { to: '/htx/lo-hang', label: 'Lô hàng & Tem QR', icon: <QrCode className="h-4 w-4" /> },
+  { to: '/htx/don-hang', label: 'Quản lý Đơn hàng', icon: <Package className="h-4 w-4" /> },
 ];
 
 const STAFF_NAV: NavItem[] = [
-  { to: '/nhan-vien', label: 'KPI Kiểm duyệt', icon: <LayoutDashboard className="h-4 w-4" />, end: true },
-  { to: '/nhan-vien/kiem-duyet', label: 'Duyệt sản phẩm', icon: <ClipboardCheck className="h-4 w-4" /> },
-  { to: '/nhan-vien/vi-pham', label: 'Vi phạm & Thu hồi', icon: <Flag className="h-4 w-4" /> },
+  { to: '/nhan-vien', label: 'Tổng quan', icon: <LayoutDashboard className="h-4 w-4" />, end: true },
+  { to: '/nhan-vien/kiem-duyet', label: 'Kiểm duyệt sản phẩm', icon: <ClipboardCheck className="h-4 w-4" /> },
+  { to: '/nhan-vien/vi-pham', label: 'Phản ánh & Thu hồi', icon: <Flag className="h-4 w-4" /> },
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { to: '/admin', label: 'Tài chính toàn sàn', icon: <BarChart3 className="h-4 w-4" />, end: true },
-  { to: '/admin/tai-khoan', label: 'Quản lý tài khoản', icon: <Users className="h-4 w-4" /> },
-  { to: '/admin/don-hang', label: 'Giám sát đơn (Chỉ xem)', icon: <Eye className="h-4 w-4" /> },
+  { to: '/admin', label: 'Tổng quan & Tài chính', icon: <BarChart3 className="h-4 w-4" />, end: true },
+  { to: '/admin/tai-khoan', label: 'Người dùng & HTX', icon: <Users className="h-4 w-4" /> },
+  { to: '/admin/don-hang', label: 'Giám sát Đơn hàng', icon: <Eye className="h-4 w-4" /> },
 ];
 
 export default function App() {
@@ -118,7 +118,7 @@ export default function App() {
             path="/htx"
             element={
               <RequireAuth roles={['Cooperative']}>
-                <DashboardLayout portalTitle="Kênh Hợp tác xã" portalSubtitle="Quản lý vườn & tem QR" items={COOP_NAV} />
+                <DashboardLayout portalTitle="Cổng Hợp tác xã" portalSubtitle="Nông Sản ĐBSCL" items={COOP_NAV} />
               </RequireAuth>
             }
           >
@@ -133,7 +133,7 @@ export default function App() {
             path="/nhan-vien"
             element={
               <RequireAuth roles={['Staff']}>
-                <DashboardLayout portalTitle="Kiểm duyệt viên" portalSubtitle="Thẩm định & An toàn" items={STAFF_NAV} />
+                <DashboardLayout portalTitle="Cổng Kiểm duyệt viên" portalSubtitle="Thẩm định & An toàn" items={STAFF_NAV} />
               </RequireAuth>
             }
           >
@@ -147,7 +147,7 @@ export default function App() {
             path="/admin"
             element={
               <RequireAuth roles={['Admin']}>
-                <DashboardLayout portalTitle="Quản trị hệ thống" portalSubtitle="Tài chính & Phân quyền" items={ADMIN_NAV} />
+                <DashboardLayout portalTitle="Quản trị Sàn ĐBSCL" portalSubtitle="Tài chính & Phân quyền" items={ADMIN_NAV} />
               </RequireAuth>
             }
           >

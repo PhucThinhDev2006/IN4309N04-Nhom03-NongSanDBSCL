@@ -77,7 +77,7 @@ export function StorefrontLayout() {
               Trang chủ
             </NavLink>
             <NavLink to="/san-pham" className={navLinkClass}>
-              Nông sản sạch
+              Sản phẩm
             </NavLink>
             <NavLink to="/truy-xuat" className={navLinkClass}>
               <span className="inline-flex items-center gap-1.5">
@@ -116,7 +116,11 @@ export function StorefrontLayout() {
                     className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary-soft px-3 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white"
                   >
                     <LayoutDashboard className="h-4 w-4" />
-                    Kênh quản lý
+                    {session.role === 'Cooperative'
+                      ? 'Cổng Hợp tác xã'
+                      : session.role === 'Staff'
+                        ? 'Cổng Kiểm duyệt'
+                        : 'Quản trị Sàn'}
                   </Link>
                 )}
                 {session.role === 'Customer' && (
@@ -125,7 +129,7 @@ export function StorefrontLayout() {
                     className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 text-sm font-medium text-ink transition hover:bg-mist"
                   >
                     <Package className="h-4 w-4 text-primary" />
-                    Đơn hàng
+                    Đơn hàng của tôi
                   </Link>
                 )}
                 <Link
@@ -194,10 +198,10 @@ export function StorefrontLayout() {
                 Trang chủ
               </NavLink>
               <NavLink to="/san-pham" onClick={() => setMobileOpen(false)} className={navLinkClass}>
-                Nông sản sạch
+                Sản phẩm
               </NavLink>
               <NavLink to="/truy-xuat" onClick={() => setMobileOpen(false)} className={navLinkClass}>
-                Tra cứu nguồn gốc QR
+                Tra cứu QR
               </NavLink>
               {session ? (
                 <>

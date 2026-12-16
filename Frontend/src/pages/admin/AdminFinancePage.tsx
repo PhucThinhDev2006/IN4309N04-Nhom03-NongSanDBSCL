@@ -1,17 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Banknote, BarChart3, Eye, PackageCheck, Percent, Truck, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Banknote,
+  Calendar,
+  Download,
+  Eye,
+  PackageCheck,
+  Percent,
+  Search,
+  Truck,
+  Users,
+} from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import type { AdminRevenueReport } from '../../types/api';
 import { formatVnd } from '../../lib/format';
 import { fadeUp, staggerList } from '../../lib/motionTokens';
 import { StatusView } from '../../components/StatusView';
 
-/* UI 17 — Bảng điều khiển Doanh thu & Tài chính Toàn sàn (đầy đặn biểu đồ & cơ cấu dòng tiền) */
+/* UI 17 — Tổng quan Quản trị Sàn & Tài chính (chuẩn bố cục Stitch: biểu đồ cột đứng, xuất báo cáo) */
 export function AdminFinancePage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [search, setSearch] = useState('');
   const [report, setReport] = useState<AdminRevenueReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,86 +48,151 @@ export function AdminFinancePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromDate, toDate]);
 
-  // Gom tổng doanh thu theo từng Hợp tác xã để vẽ biểu đồ cột ngang
-  const coopTotals = report
-    ? Object.values(
-        report.byCooperativeAndProduct.reduce<Record<string, { name: string; revenue: number; qty: number }>>(
-          (acc, row) => {
-            const cur = acc[row.cooperativeId] ?? { name: row.cooperativeName, revenue: 0, qty: 0 };
-            cur.revenue += row.grossRevenue;
-            cur.qty += row.totalQuantitySold;
-            acc[row.cooperativeId] = cur;
-            return acc;
-          },
-          {}
-        )
-      ).sort((a, b) => b.revenue - a.revenue)
-    : [];
+  const coopTotals = useMemo(() => {
+    if (!report) return [];
+    return Object.values(
+      report.byCooperativeAndProduct.reduce<Record<string, { name: string; revenue: number; qty: number }>>(
+        (acc, row) => {
+          const cur = acc[row.cooperativeId] ?? { name: row.cooperativeName, revenue: 0, qty: 0 };
+          cur.revenue += row.grossRevenue;
+          cur.qty += row.totalQuantitySold;
+          acc[row.cooperativeId] = cur;
+          return acc;
+        },
+        {}
+      )
+    ).sort((a, b) => b.revenue - a.revenue);
+  }, [report]);
 
-  const maxCoopRev = Math.max(1, ...coopTotals.map((c) => c.revenue));
+  const filteredRows = useMemo(() => {
+    if (!report) return [];
+    const q = search.trim().toLowerCase();
+    if (!q) return report.byCooperativeAndProduct;
+    return report.byCooperativeAndProduct.filter(
+      (r) =>
+        r.cooperativeName.toLowerCase().includes(q) ||
+        r.productName.toLowerCase().includes(q)
+    );
+  }, [report, search]);
+
+  const handleExportCsv = () => {
+    if (!report) return;
+    const rows = [
+      ['HopTacXa', 'NongSan', 'SanLuong', 'DoanhThuVND'],
+      ...report.byCooperativeAndProduct.map((r) => [
+        `"${r.cooperativeName.replace(/"/g, '""')}"`,
+        `"${r.productName.replace(/"/g, '""')}"`,
+        String(r.totalQuantitySold),
+        String(r.grossRevenue),
+      ]),
+    ];
+    const blob = new Blob(['\uFEFF' + rows.map((r) => r.join(',')).join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'bao-cao-tai-chinh-nong-san-dbscl.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const kpis = report
     ? [
         {
-          label: 'Tổng giá trị giao dịch (GMV)',
+          label: 'Tổng GMV Sàn',
           value: formatVnd(report.totalSubtotal),
-          sub: 'Tổng doanh thu đơn hoàn thành',
+          sub: 'Tổng giá trị đơn hàng hoàn thành',
           icon: <Banknote className="h-5 w-5 text-primary" />,
         },
         {
           label: 'Hoa hồng sàn (5%)',
           value: formatVnd(report.totalCommissionFee),
-          sub: 'Doanh thu vận hành sàn ĐBSCL',
+          sub: 'Đã khấu trừ tự động từ đơn COD',
           icon: <Percent className="h-5 w-5 text-primary" />,
         },
         {
-          label: 'Tổng cước vận chuyển',
-          value: formatVnd(report.totalShippingFee),
-          sub: 'Nội vùng ĐBSCL & ngoại tỉnh',
+          label: 'Thực nhận HTX (95%)',
+          value: formatVnd(report.totalCooperativeNetRevenue),
+          sub: `${coopTotals.length} Hợp tác xã phát sinh doanh thu`,
           icon: <Truck className="h-5 w-5 text-primary" />,
         },
         {
           label: 'Đơn hàng hoàn thành',
-          value: String(report.completedOrderCount),
-          sub: `Thực nhận HTX: ${formatVnd(report.totalCooperativeNetRevenue)}`,
+          value: `${report.completedOrderCount} đơn`,
+          sub: `Tổng phí giao hàng: ${formatVnd(report.totalShippingFee)}`,
           icon: <PackageCheck className="h-5 w-5 text-primary" />,
         },
       ]
     : [];
 
+  // 4 cột đứng chuẩn Stitch (hợp nhất cơ cấu tài chính thực tế từ /api/reports/admin)
+  const chartColumns = report
+    ? [
+        { label: 'Phí giao hàng', value: report.totalShippingFee, color: 'bg-emerald-200' },
+        { label: 'Hoa hồng 5%', value: report.totalCommissionFee, color: 'bg-emerald-300' },
+        { label: 'Thực nhận HTX', value: report.totalCooperativeNetRevenue, color: 'bg-emerald-400' },
+        { label: 'Tổng GMV Sàn', value: report.totalSubtotal, color: 'bg-primary' },
+      ]
+    : [];
+
+  const maxChartVal = Math.max(100_000, ...chartColumns.map((c) => c.value));
+  const yStep = Math.ceil(maxChartVal / 3 / 100_000) * 100_000;
+  const yMax = yStep * 3;
+  const formatCompact = (v: number) =>
+    v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}tr` : `${Math.round(v / 1000)}k`;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-surface p-5">
+      {/* Header chuẩn Stitch: Lọc ngày + Xuất báo cáo */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Tài chính toàn sàn</p>
-          <h1 className="mt-0.5 font-display text-2xl font-bold text-ink">Báo cáo Doanh thu &amp; Hoa hồng</h1>
+          <h1 className="font-display text-2xl font-bold text-ink">Tổng quan Quản trị Sàn</h1>
+          <p className="mt-0.5 text-xs text-slate-muted">
+            Theo dõi hiệu suất giao dịch, hoa hồng 5% và doanh thu đối soát các Hợp tác xã ĐBSCL.
+          </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="h-10 rounded-xl border border-hairline bg-canvas px-3 font-mono text-xs outline-none focus:border-primary"
-          />
-          <span className="text-xs text-slate-muted">đến</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="h-10 rounded-xl border border-hairline bg-canvas px-3 font-mono text-xs outline-none focus:border-primary"
-          />
-          {(fromDate || toDate) && (
-            <button
-              type="button"
-              onClick={() => {
-                setFromDate('');
-                setToDate('');
-              }}
-              className="h-10 rounded-xl border border-hairline px-3 text-xs font-semibold text-slate-muted hover:text-primary"
-            >
-              Tất cả
-            </button>
-          )}
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 py-1.5">
+            <Calendar className="h-4 w-4 text-slate-muted" />
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              aria-label="Từ ngày"
+              className="bg-transparent font-mono text-xs text-ink outline-none"
+            />
+            <span className="text-xs text-slate-muted">–</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              aria-label="Đến ngày"
+              className="bg-transparent font-mono text-xs text-ink outline-none"
+            />
+            {(fromDate || toDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFromDate('');
+                  setToDate('');
+                }}
+                className="ml-1 rounded-md bg-mist px-2 py-0.5 text-[11px] font-semibold text-ink hover:text-primary"
+              >
+                Xóa
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={!report}
+            onClick={handleExportCsv}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-xs hover:bg-primary-hover disabled:opacity-40"
+          >
+            <Download className="h-4 w-4" /> Xuất báo cáo
+          </button>
         </div>
       </div>
 
@@ -123,6 +200,7 @@ export function AdminFinancePage() {
 
       {!loading && report && (
         <>
+          {/* 4 KPI cards */}
           <motion.div
             initial="hidden"
             animate="visible"
@@ -130,119 +208,196 @@ export function AdminFinancePage() {
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
             {kpis.map((k) => (
-              <motion.div key={k.label} variants={fadeUp} className="rounded-2xl border border-hairline bg-surface p-5">
-                <div className="flex items-center justify-between">
+              <motion.div
+                key={k.label}
+                variants={fadeUp}
+                className="rounded-2xl border border-hairline bg-surface p-5 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
                   <span className="text-xs font-medium text-slate-muted">{k.label}</span>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">{k.icon}</div>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft">
+                    {k.icon}
+                  </div>
                 </div>
                 <p className="mt-3 font-mono text-2xl font-bold text-ink tabular-nums">{k.value}</p>
-                <p className="mt-1 text-[11px] text-slate-muted">{k.sub}</p>
+                <p className="mt-1.5 text-[11px] text-slate-muted">{k.sub}</p>
               </motion.div>
             ))}
           </motion.div>
 
-          {/* Biểu đồ Top HTX (7 cột) + Cơ cấu dòng tiền & Lối tắt (5 cột) */}
+          {/* Hàng 2 chuẩn Stitch: 8 cột Biểu đồ cột đứng + 4 cột Phân bổ & Điều hướng nhanh */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="rounded-2xl border border-hairline bg-surface p-5 lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-hairline pb-3.5">
-                <h2 className="inline-flex items-center gap-2 font-display text-base font-bold text-ink">
-                  <BarChart3 className="h-4 w-4 text-primary" /> Xếp hạng doanh thu theo Hợp tác xã
-                </h2>
-                <span className="text-xs text-slate-muted">{coopTotals.length} HTX phát sinh doanh thu</span>
+            {/* Biểu đồ cột đứng */}
+            <div className="rounded-2xl border border-hairline bg-surface p-5 lg:col-span-8">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-base font-bold text-ink">
+                    Biểu đồ Cơ cấu GMV &amp; Dòng tiền Toàn sàn
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-muted">
+                    Tổng hợp từ {report.completedOrderCount} đơn hàng đã hoàn thành (Đơn vị: VNĐ)
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-[11px] font-semibold text-slate-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-primary" /> GMV Sàn
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-emerald-400" /> Thực nhận HTX
+                  </span>
+                </div>
               </div>
-              {coopTotals.length === 0 ? (
-                <p className="py-10 text-center text-sm text-slate-muted">
-                  Chưa có đơn hàng hoàn thành trong kỳ để vẽ biểu đồ doanh thu.
-                </p>
-              ) : (
-                <div className="mt-4 space-y-4">
-                  {coopTotals.slice(0, 6).map((c) => {
-                    const pct = Math.max(8, Math.round((c.revenue / maxCoopRev) * 100));
-                    return (
-                      <div key={c.name} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-ink">{c.name}</span>
-                          <span className="font-mono font-bold text-primary tabular-nums">
-                            {formatVnd(c.revenue)} ({c.qty} SP)
+
+              <div className="mt-6 flex gap-3">
+                <div className="flex h-56 flex-col justify-between pb-1 text-right font-mono text-[11px] text-slate-muted">
+                  <span>{formatCompact(yMax)}</span>
+                  <span>{formatCompact(yStep * 2)}</span>
+                  <span>{formatCompact(yStep)}</span>
+                  <span>0</span>
+                </div>
+
+                <div className="relative flex-1">
+                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-between pb-1">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="w-full border-b border-dashed border-hairline" />
+                    ))}
+                  </div>
+
+                  <div className="relative grid h-56 grid-cols-4 items-end gap-4 px-2 sm:gap-8 sm:px-6">
+                    {chartColumns.map((col) => {
+                      const pct = col.value === 0 ? 6 : Math.max(12, Math.round((col.value / yMax) * 100));
+                      return (
+                        <div key={col.label} className="flex h-full flex-col items-center justify-end">
+                          <span className="mb-1.5 font-mono text-[11px] font-bold text-ink tabular-nums">
+                            {formatCompact(col.value)}
                           </span>
-                        </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-mist">
                           <div
-                            style={{ width: `${pct}%` }}
-                            className="h-full rounded-full bg-gradient-to-r from-primary to-emerald-500"
+                            style={{ height: `${pct}%` }}
+                            className={`w-full max-w-[68px] rounded-t-xl transition-all duration-500 ${col.color}`}
                           />
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-4 lg:col-span-5">
-              <div className="rounded-2xl border border-hairline bg-surface p-5">
-                <h2 className="font-display text-base font-bold text-ink">Cơ cấu phân bổ dòng tiền</h2>
-                <p className="mt-1 text-xs text-slate-muted">Chính sách chuẩn 95% về Hợp tác xã • 5% hoa hồng sàn</p>
-                <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-mist">
-                  <div className="w-[95%] bg-primary" />
-                  <div className="w-[5%] bg-amber-500" />
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl bg-canvas p-3">
-                    <p className="text-slate-muted">Thực nhận HTX (95%)</p>
-                    <p className="mt-1 font-mono font-bold text-primary">{formatVnd(report.totalCooperativeNetRevenue)}</p>
+                      );
+                    })}
                   </div>
-                  <div className="rounded-xl bg-canvas p-3">
-                    <p className="text-slate-muted">Hoa hồng sàn (5%)</p>
-                    <p className="mt-1 font-mono font-bold text-amber-warn">{formatVnd(report.totalCommissionFee)}</p>
+
+                  <div className="mt-3 grid grid-cols-4 gap-4 px-2 text-center sm:gap-8 sm:px-6">
+                    {chartColumns.map((col) => (
+                      <div key={col.label}>
+                        <p className="text-xs font-bold text-ink">{col.label}</p>
+                        <p className="mt-0.5 font-mono text-[10px] text-slate-muted">{formatVnd(col.value)}</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3">
+            {/* Cột phải 4 cột: Cơ cấu 95/5 + Lối tắt quản trị */}
+            <div className="flex flex-col justify-between rounded-2xl border border-hairline bg-surface p-5 lg:col-span-4">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-base font-bold text-ink">Đối soát &amp; Phân quyền</h2>
+                  <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    95% / 5%
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-hairline bg-canvas/70 p-4">
+                  <p className="text-xs font-bold text-ink">Tỷ lệ chia sẻ doanh thu sàn</p>
+                  <p className="mt-0.5 text-[11px] text-slate-muted">
+                    95% doanh thu thuộc về Hợp tác xã • 5% phí vận hành sàn ĐBSCL
+                  </p>
+                  <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-mist">
+                    <div className="w-[95%] bg-primary" />
+                    <div className="w-[5%] bg-amber-500" />
+                  </div>
+                </div>
+
                 <Link
                   to="/admin/tai-khoan"
-                  className="flex items-center gap-2.5 rounded-2xl border border-hairline bg-surface p-4 text-xs font-semibold text-ink transition hover:border-primary/40 hover:text-primary"
+                  className="flex items-center justify-between rounded-xl border border-hairline bg-surface p-4 transition hover:border-primary/40 hover:bg-primary-soft/30"
                 >
-                  <Users className="h-4 w-4 text-primary" /> Quản lý tài khoản
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                      <Users className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-ink">Người dùng &amp; HTX</p>
+                      <p className="text-[11px] text-slate-muted">Cấp tài khoản Nhân viên, khóa/mở</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-primary" />
                 </Link>
+
                 <Link
                   to="/admin/don-hang"
-                  className="flex items-center gap-2.5 rounded-2xl border border-hairline bg-surface p-4 text-xs font-semibold text-ink transition hover:border-primary/40 hover:text-primary"
+                  className="flex items-center justify-between rounded-xl border border-hairline bg-surface p-4 transition hover:border-primary/40 hover:bg-primary-soft/30"
                 >
-                  <Eye className="h-4 w-4 text-primary" /> Giám sát đơn hàng
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-soft text-amber-warn">
+                      <Eye className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-ink">Giám sát Đơn hàng</p>
+                      <p className="text-[11px] text-slate-muted">Đối soát toàn sàn (chỉ xem)</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-primary" />
                 </Link>
+              </div>
+
+              <div className="mt-5 flex items-center justify-between border-t border-hairline pt-3.5 text-[11px]">
+                <span className="text-slate-muted">Đối soát tự động COD</span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                  <span className="h-2 w-2 rounded-full bg-primary" /> Đang hoạt động
+                </span>
               </div>
             </div>
           </div>
 
           {/* Bảng chi tiết theo HTX & Nông sản */}
-          <div className="rounded-2xl border border-hairline bg-surface">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-4">
-              <h2 className="font-display text-base font-bold text-ink">Chi tiết doanh thu theo HTX &amp; Nông sản</h2>
-              <span className="text-xs text-slate-muted">Chỉ tính các đơn hàng đã Hoàn thành</span>
+          <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+              <div>
+                <h2 className="font-display text-base font-bold text-ink">Chi tiết doanh thu theo HTX &amp; Nông sản</h2>
+                <p className="text-xs text-slate-muted">Chỉ tính các đơn hàng đã giao thành công</p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-muted" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Tìm tên HTX, nông sản..."
+                  className="h-9 w-full rounded-xl border border-hairline bg-canvas pl-8 pr-3 text-xs text-ink outline-none focus:border-primary focus:bg-surface"
+                />
+              </div>
             </div>
 
-            {report.byCooperativeAndProduct.length === 0 ? (
-              <p className="p-6 text-sm text-slate-muted">Chưa có đơn hàng hoàn thành trong khoảng thời gian này.</p>
+            {filteredRows.length === 0 ? (
+              <p className="p-8 text-center text-sm text-slate-muted">
+                Chưa có đơn hàng hoàn thành nào trong khoảng thời gian này.
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-hairline bg-mist/60 text-xs uppercase text-slate-muted">
+                  <thead className="border-b border-hairline bg-mist/40 text-xs text-slate-muted">
                     <tr>
                       <th className="px-5 py-3 font-semibold">Hợp tác xã</th>
                       <th className="px-5 py-3 font-semibold">Nông sản</th>
-                      <th className="px-5 py-3 text-right font-semibold">Sản lượng</th>
-                      <th className="px-5 py-3 text-right font-semibold">Doanh thu</th>
+                      <th className="px-5 py-3 text-right font-semibold">Sản lượng đã giao</th>
+                      <th className="px-5 py-3 text-right font-semibold">Doanh thu hoàn thành</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
-                    {report.byCooperativeAndProduct.map((row) => (
+                    {filteredRows.map((row) => (
                       <tr key={`${row.cooperativeId}-${row.productId}`} className="hover:bg-canvas/60">
-                        <td className="px-5 py-3.5 font-medium text-ink">{row.cooperativeName}</td>
-                        <td className="px-5 py-3.5 text-slate-muted">{row.productName}</td>
-                        <td className="px-5 py-3.5 text-right font-mono tabular-nums">{row.totalQuantitySold}</td>
-                        <td className="px-5 py-3.5 text-right font-mono font-bold text-primary tabular-nums">
+                        <td className="px-5 py-3.5 text-xs font-semibold text-ink">{row.cooperativeName}</td>
+                        <td className="px-5 py-3.5 text-xs text-slate-muted">{row.productName}</td>
+                        <td className="px-5 py-3.5 text-right font-mono text-xs tabular-nums">
+                          {row.totalQuantitySold.toLocaleString('vi-VN')}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono text-xs font-bold text-primary tabular-nums">
                           {formatVnd(row.grossRevenue)}
                         </td>
                       </tr>
