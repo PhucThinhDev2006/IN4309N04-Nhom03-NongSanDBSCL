@@ -1,18 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import {
   CheckCircle2,
   ClipboardList,
+  Download,
+  ExternalLink,
   Lock,
   Plus,
-  QrCode,
   Rocket,
+  Search,
+  ShieldCheck,
+  Sprout,
   Trash2,
   X,
 } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
+import type { PublicTrace } from '../../types/api';
 import { ACTIVITY_TYPES, BATCH_STATUS_META, formatDate } from '../../lib/format';
 import { motionTokens } from '../../lib/motionTokens';
 import { StatusView } from '../../components/StatusView';
@@ -29,12 +34,27 @@ interface BatchSummary {
   qrCode?: string;
 }
 
-/* UI 12 — Quản lý Lô thu hoạch, Drawer Nhật ký Canh tác & Phát hành Tem QR */
+const ACTIVITY_LABELS: Record<string, string> = {
+  Planting: 'Gieo trồng / Xuống giống',
+  Watering: 'Tưới tiêu chăm sóc',
+  Fertilizing: 'Bón phân hữu cơ / vi sinh',
+  Pesticide: 'Phun thuốc BVTV (có cách ly)',
+  Harvesting: 'Thu hoạch & đóng gói',
+};
+
+/* UI 12 — Quản lý Lô hàng, Nhật ký Canh tác & Tem QR (chuẩn bố cục Stitch) */
 export function CoopBatchesPage() {
   const [batches, setBatches] = useState<BatchSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Chi tiết nhật ký canh tác của lô đang chọn (tải từ GET /api/trace/{batchCode})
+  const [traceData, setTraceData] = useState<PublicTrace | null>(null);
+  const [traceLoading, setTraceLoading] = useState(false);
+  const qrWrapRef = useRef<HTMLDivElement>(null);
 
   // Create batch modal
   const [showCreate, setShowCreate] = useState(false);
@@ -57,7 +77,12 @@ export function CoopBatchesPage() {
     setError(null);
     api
       .get<BatchSummary[]>('/api/batches/me')
-      .then((res) => setBatches(res.data))
+      .then((res) => {
+        setBatches(res.data);
+        setSelectedId((prev) =>
+          prev && res.data.some((b) => b.id === prev) ? prev : res.data[0]?.id ?? null
+        );
+      })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
   };
@@ -65,6 +90,46 @@ export function CoopBatchesPage() {
   useEffect(() => {
     loadBatches();
   }, []);
+
+  const filteredBatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return batches;
+    return batches.filter(
+      (b) => b.batchCode.toLowerCase().includes(q) || b.season.toLowerCase().includes(q)
+    );
+  }, [batches, search]);
+
+  const selectedBatch = useMemo(
+    () => batches.find((b) => b.id === selectedId) ?? filteredBatches[0] ?? null,
+    [batches, selectedId, filteredBatches]
+  );
+
+  const loadTrace = (code: string) => {
+    setTraceLoading(true);
+    api
+      .get<PublicTrace>(`/api/trace/${encodeURIComponent(code)}`)
+      .then((res) => setTraceData(res.data))
+      .catch(() => setTraceData(null))
+      .finally(() => setTraceLoading(false));
+  };
+
+  useEffect(() => {
+    if (!selectedBatch) {
+      setTraceData(null);
+      return;
+    }
+    loadTrace(selectedBatch.batchCode);
+  }, [selectedBatch?.batchCode]);
+
+  const handleDownloadQr = () => {
+    if (!selectedBatch || !qrWrapRef.current) return;
+    const canvas = qrWrapRef.current.querySelector('canvas');
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = `tem-qr-${selectedBatch.batchCode}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  };
 
   const handleCreateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,6 +172,7 @@ export function CoopBatchesPage() {
       );
       setNote('');
       loadBatches();
+      loadTrace(drawerBatch.batchCode);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -123,8 +189,10 @@ export function CoopBatchesPage() {
         harvestDate,
       });
       setNotice(`Đã chốt sổ thu hoạch & cấp mã QR: ${data.qrCode}. Nhật ký hiện đã khóa bất biến.`);
+      const code = drawerBatch.batchCode;
       setDrawerBatch(null);
       loadBatches();
+      loadTrace(code);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -155,17 +223,25 @@ export function CoopBatchesPage() {
     }
   };
 
+  const canEditSelected = selectedBatch && (selectedBatch.status === 'Draft' || selectedBatch.status === 'Growing');
+  const qrUrl = selectedBatch
+    ? `${window.location.origin}/truy-xuat/${encodeURIComponent(selectedBatch.batchCode)}`
+    : '';
+
   return (
     <div className="space-y-6">
+      {/* Header chuẩn Stitch */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Truy xuất nguồn gốc</p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-ink">Lô thu hoạch, Nhật ký &amp; Tem QR</h1>
+          <p className="text-xs font-medium text-slate-muted">
+            Cổng HTX <span className="mx-1">›</span> <span className="font-semibold text-primary">Lô hàng &amp; Tem QR</span>
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-ink">Quản lý Lô hàng &amp; Tem QR</h1>
         </div>
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-xs hover:bg-primary-hover"
         >
           <Plus className="h-4 w-4" /> Tạo lô thu hoạch mới
         </button>
@@ -177,105 +253,256 @@ export function CoopBatchesPage() {
         </p>
       )}
 
-      {/* 4 thẻ tóm tắt trạng thái lô hàng */}
-      {!loading && !error && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: 'Tổng số lô', val: batches.length, tone: 'text-ink' },
-            { label: 'Đang mở bán', val: batches.filter((b) => b.status === 'OnSale').length, tone: 'text-primary' },
-            { label: 'Nháp / Canh tác', val: batches.filter((b) => b.status === 'Draft' || b.status === 'Growing').length, tone: 'text-amber-warn' },
-            { label: 'Đã thu hồi', val: batches.filter((b) => b.status === 'Recalled').length, tone: 'text-recall' },
-          ].map((s) => (
-            <div key={s.label} className="rounded-xl border border-hairline bg-surface px-4 py-3">
-              <p className="text-[11px] font-medium text-slate-muted">{s.label}</p>
-              <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${s.tone}`}>{s.val}</p>
+      <StatusView
+        loading={loading}
+        error={error}
+        empty={!loading && !error && batches.length === 0}
+        emptyText="Chưa có lô thu hoạch nào. Hãy tạo lô đầu tiên."
+      />
+
+      {/* Bảng Danh sách Lô hàng (tìm kiếm + chọn dòng) */}
+      {!loading && batches.length > 0 && (
+        <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-base font-bold text-ink">Danh sách Lô hàng</h2>
+              <span className="rounded-full bg-mist px-2.5 py-0.5 text-xs font-semibold text-slate-muted">
+                {filteredBatches.length} lô
+              </span>
             </div>
-          ))}
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-muted" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm mã lô, vụ mùa..."
+                className="h-9 w-full rounded-xl border border-hairline bg-canvas pl-9 pr-3 text-xs text-ink outline-none focus:border-primary focus:bg-surface"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-hairline bg-mist/50 text-xs text-slate-muted">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Mã lô</th>
+                  <th className="px-5 py-3 font-semibold">Vụ mùa</th>
+                  <th className="px-5 py-3 font-semibold">Ngày thu hoạch / Cách ly</th>
+                  <th className="px-5 py-3 font-semibold">Tồn kho</th>
+                  <th className="px-5 py-3 font-semibold">Trạng thái</th>
+                  <th className="px-5 py-3 text-right font-semibold">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {filteredBatches.map((b) => {
+                  const meta = BATCH_STATUS_META[b.status] ?? {
+                    label: b.status,
+                    tone: 'bg-mist text-slate-muted border-hairline',
+                  };
+                  const isSelected = selectedBatch?.id === b.id;
+                  return (
+                    <tr
+                      key={b.id}
+                      onClick={() => setSelectedId(b.id)}
+                      className={`cursor-pointer transition-colors ${
+                        isSelected ? 'bg-primary-soft/50' : 'hover:bg-canvas/70'
+                      }`}
+                    >
+                      <td className="px-5 py-3.5 font-mono text-xs font-bold text-primary">{b.batchCode}</td>
+                      <td className="px-5 py-3.5 text-xs text-ink">Vụ {b.season}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-muted">
+                        {b.harvestedAt
+                          ? formatDate(b.harvestedAt)
+                          : b.safeHarvestDate
+                            ? `An toàn từ ${formatDate(b.safeHarvestDate)}`
+                            : 'Chưa chốt'}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs font-bold text-ink tabular-nums">
+                        {b.availableQuantity.toLocaleString('vi-VN')}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.tone}`}>
+                          ● {meta.label}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-2">
+                          {b.status === 'Sealed' && (
+                            <button
+                              type="button"
+                              onClick={() => handlePublish(b.id)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-hover"
+                            >
+                              <Rocket className="h-3 w-3" /> Mở bán
+                            </button>
+                          )}
+                          {b.status === 'Draft' && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(b.id)}
+                              title="Xóa bản nháp"
+                              className="rounded-lg p-1 text-slate-muted hover:bg-recall-soft hover:text-recall"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedId(b.id)}
+                            className={`text-xs font-semibold ${
+                              isSelected ? 'text-primary' : 'text-slate-muted hover:text-ink'
+                            }`}
+                          >
+                            {isSelected ? 'Đang chọn' : 'Xem chi tiết'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      <StatusView loading={loading} error={error} empty={!loading && !error && batches.length === 0} emptyText="Chưa có lô thu hoạch nào. Hãy tạo lô đầu tiên." />
+      {/* Hàng 2 chuẩn Stitch: 8 cột Nhật ký canh tác lô đang chọn + 4 cột Tem QR Truy xuất Nguồn gốc */}
+      {!loading && selectedBatch && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Cột trái: Nhật ký canh tác timeline */}
+          <div className="rounded-2xl border border-hairline bg-surface p-5 lg:col-span-8">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
+              <div>
+                <h2 className="font-display text-base font-bold text-ink">
+                  Nhật ký canh tác lô {selectedBatch.batchCode}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-muted">
+                  {traceData?.productName ? `${traceData.productName} • ` : ''}
+                  Vụ {selectedBatch.season}
+                  {traceData?.certificateType ? ` • Tiêu chuẩn ${traceData.certificateType}` : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {canEditSelected ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerBatch(selectedBatch)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary-soft px-3 text-xs font-semibold text-primary hover:bg-primary hover:text-white"
+                    >
+                      <Lock className="h-3.5 w-3.5" /> Chốt sổ thu hoạch &amp; Cấp mã QR
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerBatch(selectedBatch)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 text-xs font-semibold text-ink hover:bg-mist"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Thêm mốc canh tác
+                    </button>
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary">
+                    <ShieldCheck className="h-4 w-4" /> Nhật ký đã khóa bất biến
+                  </span>
+                )}
+              </div>
+            </div>
 
-      {!loading && batches.length > 0 && (
-        <div className="overflow-x-auto rounded-2xl border border-hairline bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-hairline bg-mist/60 text-xs uppercase text-slate-muted">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Mã lô &amp; Mùa vụ</th>
-                <th className="px-5 py-3 font-semibold">Trạng thái</th>
-                <th className="px-5 py-3 font-semibold">Cách ly / Thu hoạch</th>
-                <th className="px-5 py-3 text-right font-semibold">Tồn kho</th>
-                <th className="px-5 py-3 text-right font-semibold">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline">
-              {batches.map((b) => {
-                const meta = BATCH_STATUS_META[b.status] ?? { label: b.status, tone: 'bg-mist text-slate-muted border-hairline' };
-                const canLogOrHarvest = b.status === 'Draft' || b.status === 'Growing';
-                return (
-                  <tr key={b.id} className="hover:bg-canvas/60">
-                    <td className="px-5 py-4">
-                      <p className="font-mono font-bold text-ink">{b.batchCode}</p>
-                      <p className="text-xs text-slate-muted">Vụ {b.season}</p>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${meta.tone}`}>
-                        {meta.label}
+            {traceLoading ? (
+              <div className="space-y-3 py-6">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-14 animate-pulse rounded-xl bg-mist" />
+                ))}
+              </div>
+            ) : !traceData || traceData.cultivationLogs.length === 0 ? (
+              <div className="py-10 text-center">
+                <Sprout className="mx-auto h-8 w-8 text-slate-muted/50" />
+                <p className="mt-2 text-sm font-medium text-ink">Chưa có mốc nhật ký canh tác nào</p>
+                <p className="mt-1 text-xs text-slate-muted">
+                  Ghi nhận đầy đủ các mốc bón phân, phun thuốc và cách ly trước khi chốt thu hoạch để minh bạch nguồn gốc.
+                </p>
+                {canEditSelected && (
+                  <button
+                    type="button"
+                    onClick={() => setDrawerBatch(selectedBatch)}
+                    className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5" /> Ghi mốc nhật ký đầu tiên
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ol className="relative mt-5 space-y-5 border-l-2 border-primary/20 pl-6">
+                {traceData.cultivationLogs.map((log, idx) => (
+                  <li key={`${log.recordedAt}-${idx}`} className="relative">
+                    <span className="absolute -left-[31px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary-soft ring-4 ring-surface">
+                      <span className="h-2 w-2 rounded-full bg-primary" />
+                    </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-ink">
+                        {ACTIVITY_LABELS[log.activityType] ?? log.activityType}
+                      </p>
+                      <span className="font-mono text-xs text-slate-muted">{formatDate(log.appliedAt)}</span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-muted">{log.note}</p>
+                    {log.quarantineDays > 0 && (
+                      <span className="mt-1.5 inline-block rounded-full bg-amber-soft px-2.5 py-0.5 text-[11px] font-semibold text-amber-warn">
+                        Cách ly an toàn: {log.quarantineDays} ngày
                       </span>
-                    </td>
-                    <td className="px-5 py-4 font-mono text-xs text-slate-muted">
-                      {b.harvestedAt
-                        ? `Thu hoạch: ${formatDate(b.harvestedAt)}`
-                        : b.safeHarvestDate
-                          ? `An toàn từ: ${formatDate(b.safeHarvestDate)}`
-                          : 'Chưa ghi cách ly'}
-                    </td>
-                    <td className="px-5 py-4 text-right font-mono font-bold tabular-nums">{b.availableQuantity}</td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {canLogOrHarvest && (
-                          <button
-                            type="button"
-                            onClick={() => setDrawerBatch(b)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-primary bg-primary-soft px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white"
-                          >
-                            <ClipboardList className="h-3.5 w-3.5" /> Nhật ký / Chốt lô
-                          </button>
-                        )}
-                        {b.status === 'Sealed' && (
-                          <button
-                            type="button"
-                            onClick={() => handlePublish(b.id)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
-                          >
-                            <Rocket className="h-3.5 w-3.5" /> Mở bán
-                          </button>
-                        )}
-                        {b.qrCode && (
-                          <Link
-                            to={`/truy-xuat/${encodeURIComponent(b.batchCode)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-mist"
-                          >
-                            <QrCode className="h-3.5 w-3.5 text-primary" /> Xem QR
-                          </Link>
-                        )}
-                        {b.status === 'Draft' && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(b.id)}
-                            title="Xóa bản nháp"
-                            className="rounded-lg p-1.5 text-slate-muted hover:bg-recall-soft hover:text-recall"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          {/* Cột phải: Tem QR Truy xuất Nguồn gốc + Tải PNG */}
+          <div className="flex flex-col justify-between rounded-2xl border border-hairline bg-surface p-5 lg:col-span-4">
+            <div>
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold text-ink">Tem QR Truy xuất Nguồn gốc</h2>
+                <CheckCircle2 className="h-4 w-4 text-primary" />
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-hairline bg-canvas/70 p-4 text-center">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink">
+                  {traceData?.cooperativeName ?? 'HỢP TÁC XÃ NÔNG SẢN ĐBSCL'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-muted">
+                  Truy xuất nguồn gốc {traceData?.certificateType ?? 'VietGAP'}
+                </p>
+
+                <div
+                  ref={qrWrapRef}
+                  className="mx-auto my-4 inline-flex rounded-xl border border-hairline bg-white p-2.5 shadow-2xs"
+                >
+                  <QRCodeCanvas value={qrUrl} size={164} includeMargin />
+                </div>
+
+                <div className="flex items-center justify-between border-t border-hairline pt-3 text-xs">
+                  <span className="font-semibold text-slate-muted">MÃ LÔ</span>
+                  <span className="font-mono font-bold text-primary">{selectedBatch.batchCode}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              <button
+                type="button"
+                onClick={handleDownloadQr}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover"
+              >
+                <Download className="h-4 w-4" /> Tải xuống Tem QR (PNG)
+              </button>
+              <Link
+                to={`/truy-xuat/${encodeURIComponent(selectedBatch.batchCode)}`}
+                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 text-xs font-semibold text-ink hover:bg-mist"
+              >
+                Mở trang truy xuất công khai <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
         </div>
       )}
 
@@ -296,13 +523,13 @@ export function CoopBatchesPage() {
               </button>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-ink">Mã sản phẩm (ProductId UUID)</label>
+              <label className="mb-1 block text-xs font-semibold text-ink">Mã sản phẩm</label>
               <input
                 type="text"
                 required
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
-                placeholder="Dán ProductId của HTX..."
+                placeholder="Dán mã sản phẩm của HTX..."
                 className="h-10 w-full rounded-xl border border-hairline px-3 font-mono text-xs outline-none focus:border-primary"
               />
             </div>
