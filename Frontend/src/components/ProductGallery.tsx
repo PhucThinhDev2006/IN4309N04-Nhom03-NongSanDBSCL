@@ -55,7 +55,7 @@ export function ProductGallery({ slides, productName }: Props) {
               onDragEnd={handleDragEnd}
               className="absolute inset-0 cursor-grab active:cursor-grabbing"
             >
-              <ImageSlot src={current.src} alt={current.caption} className="h-full w-full" />
+              <ImageSlot src={current.src} fallbackSrc={current.fallbackSrc} alt={current.caption} className="h-full w-full" />
             </motion.div>
           </AnimatePresence>
         </div>
@@ -105,7 +105,7 @@ export function ProductGallery({ slides, productName }: Props) {
                   : 'border-hairline opacity-75 hover:border-primary/40 hover:opacity-100'
               }`}
             >
-              <ImageSlot src={s.src} alt={`Ảnh ${i + 1}`} className="h-16 w-full sm:h-20" />
+              <ImageSlot src={s.src} fallbackSrc={s.fallbackSrc} alt={`Ảnh ${i + 1}`} className="h-16 w-full sm:h-20" />
             </button>
           );
         })}

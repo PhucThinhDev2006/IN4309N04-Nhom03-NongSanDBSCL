@@ -16,7 +16,7 @@ import {
 import { api, getErrorMessage } from '../../services/api';
 import type { PagedResult, ProductCard } from '../../types/api';
 import { CERT_TYPES, MEKONG_PROVINCES, formatCert, formatProvince, formatVnd } from '../../lib/format';
-import { HERO_IMAGE, getProductImage } from '../../lib/productImages';
+import { HERO_IMAGE, getProductFallbackImage, getProductImage, hasDedicatedPhoto } from '../../lib/productImages';
 import { fadeUp, motionTokens, staggerList } from '../../lib/motionTokens';
 import { ImageSlot } from '../../components/ImageSlot';
 import { StatusView } from '../../components/StatusView';
@@ -44,11 +44,16 @@ export function HomePage() {
           certType: selectedCert ?? undefined,
           province: selectedProvince ?? undefined,
           page: 1,
-          pageSize: 8,
+          pageSize: 60,
         },
       })
       .then((res) => {
-        setProducts(res.data.items);
+        // Ưu tiên hiển thị 8 nông sản chủ lực có ảnh chụp riêng đúng 100% trên Trang chủ
+        const prioritized = [
+          ...res.data.items.filter((p) => hasDedicatedPhoto(p.name)),
+          ...res.data.items.filter((p) => !hasDedicatedPhoto(p.name)),
+        ].slice(0, 8);
+        setProducts(prioritized);
         if (!selectedCert && !selectedProvince && res.data.totalCount > 0) {
           setTotalCount(res.data.totalCount);
         }
@@ -305,6 +310,7 @@ export function HomePage() {
                   <div className="overflow-hidden border-b border-hairline">
                     <ImageSlot
                       src={getProductImage(p.name)}
+                      fallbackSrc={getProductFallbackImage(p.name)}
                       alt={p.name}
                       className="h-48 w-full transition duration-300 group-hover:scale-[1.03]"
                     />

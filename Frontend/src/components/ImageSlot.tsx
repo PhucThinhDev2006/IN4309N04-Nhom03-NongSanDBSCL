@@ -1,18 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
 
 interface Props {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
 }
 
 /**
- * Khung ảnh thông minh: tự hiển thị ảnh thật khi có file trong Frontend/public/images/,
- * và hiện khung chờ gọn đẹp ghi rõ tên file cần bỏ vào nếu em chưa thêm ảnh.
+ * Khung ảnh thông minh 2 tầng:
+ * 1. Ưu tiên hiển thị ảnh riêng của từng sản phẩm (/images/products/<slug>/1..4.jpg tải từ Pexels ở local).
+ * 2. Nếu chưa tải (hoặc chạy trên Vercel vì thư mục products nằm trong .gitignore), tự chuyển mượt sang fallbackSrc.
  */
-export function ImageSlot({ src, alt, className = 'h-48 w-full' }: Props) {
+export function ImageSlot({ src, fallbackSrc, alt, className = 'h-48 w-full' }: Props) {
+  const [currentSrc, setCurrentSrc] = useState(src);
   const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    setCurrentSrc(src);
+    setMissing(false);
+  }, [src]);
+
+  const handleError = () => {
+    if (fallbackSrc && currentSrc !== fallbackSrc) {
+      setCurrentSrc(fallbackSrc);
+    } else {
+      setMissing(true);
+    }
+  };
 
   if (missing) {
     return (
@@ -30,10 +46,10 @@ export function ImageSlot({ src, alt, className = 'h-48 w-full' }: Props) {
 
   return (
     <img
-      src={src}
+      src={currentSrc}
       alt={alt}
       loading="lazy"
-      onError={() => setMissing(true)}
+      onError={handleError}
       className={`object-cover ${className}`}
     />
   );

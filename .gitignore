@@ -37,6 +37,9 @@ logs/
 wwwroot/uploads/*
 !wwwroot/uploads/.gitkeep
 
+# ===== Ảnh sản phẩm tải cục bộ từ Pexels (không đẩy 1040 ảnh lên Git) =====
+Frontend/public/images/products/
+
 # ===== Hệ điều hành & Editor =====
 .DS_Store
 Thumbs.db

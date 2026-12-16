@@ -5,7 +5,7 @@ import { Award, Filter, MapPin, RotateCcw, Search, ShoppingCart, X } from 'lucid
 import { api, getErrorMessage } from '../../services/api';
 import type { PagedResult, ProductCard } from '../../types/api';
 import { CERT_TYPES, MEKONG_PROVINCES, formatCert, formatProvince, formatVnd } from '../../lib/format';
-import { getProductImage } from '../../lib/productImages';
+import { getProductFallbackImage, getProductImage } from '../../lib/productImages';
 import { fadeUp, staggerList } from '../../lib/motionTokens';
 import { ImageSlot } from '../../components/ImageSlot';
 import { StatusView } from '../../components/StatusView';
@@ -265,6 +265,7 @@ export function CatalogPage() {
                       <div className="overflow-hidden border-b border-hairline">
                         <ImageSlot
                           src={getProductImage(p.name)}
+                          fallbackSrc={getProductFallbackImage(p.name)}
                           alt={p.name}
                           className="h-44 w-full transition duration-300 group-hover:scale-[1.03]"
                         />
