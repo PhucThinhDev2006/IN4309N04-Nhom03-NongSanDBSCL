@@ -16,3 +16,14 @@ public sealed record CreateProductWithCertRequest(
 public sealed record UpdateProductRequest(string Name, decimal UnitPrice, string Unit);
 
 public sealed record RejectProductRequest(string Reason);
+
+public sealed record PendingProductDto(
+    Guid Id,
+    Guid CooperativeId,
+    string Name,
+    decimal UnitPrice,
+    string Unit,
+    string? CertificateType,
+    string? CertificateNumber,
+    DateOnly? CertificateExpiresAt,
+    string? DocumentUrl);

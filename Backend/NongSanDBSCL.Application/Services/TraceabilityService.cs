@@ -91,7 +91,7 @@ public sealed class TraceabilityService(
     {
         // includeLogs: true bắt buộc để kiểm tra đủ toàn bộ nhật ký phun thuốc (PHI)
         var (batch, _) = await GetOwnedBatchAsync(ownerUserId, batchId, includeLogs: true, ct);
-        batch.SealAndHarvest(req.HarvestDate);
+        batch.SealAndHarvest(req.HarvestDate, req.HarvestImages);
         await uow.SaveChangesAsync(ct);
 
         return new HarvestResponse(batch.Id, batch.BatchCode, batch.QrCode!, $"/api/trace/{batch.BatchCode}", batch.HarvestedAt!.Value);
@@ -154,6 +154,7 @@ public sealed class TraceabilityService(
             cert?.CertificateNumber,
             cert?.ExpiresAt,
             IsCertificateValid: cert is not null && cert.IsValidOn(today),
-            timeline);
+            timeline,
+            batch.GetHarvestImages());
     }
 }

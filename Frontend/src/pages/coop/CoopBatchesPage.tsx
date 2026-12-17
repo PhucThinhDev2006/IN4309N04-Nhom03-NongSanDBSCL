@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Download,
   ExternalLink,
+  ImagePlus,
   Lock,
   Plus,
   Rocket,
@@ -19,6 +20,7 @@ import {
 import { api, getErrorMessage } from '../../services/api';
 import type { PublicTrace } from '../../types/api';
 import { ACTIVITY_TYPES, BATCH_STATUS_META, formatDate } from '../../lib/format';
+import { compressImageToDataUrl } from '../../lib/imageUpload';
 import { motionTokens } from '../../lib/motionTokens';
 import { StatusView } from '../../components/StatusView';
 
@@ -70,7 +72,26 @@ export function CoopBatchesPage() {
   const [quarantineDays, setQuarantineDays] = useState('14');
   const [note, setNote] = useState('');
   const [harvestDate, setHarvestDate] = useState(new Date().toISOString().slice(0, 10));
+  const [harvestPhotos, setHarvestPhotos] = useState<(string | null)[]>([null, null, null, null]);
   const [busy, setBusy] = useState(false);
+
+  const HARVEST_PHOTO_LABELS = ['1. Vườn thu hoạch', '2. Cận cảnh nông sản', '3. Đóng gói / Phân loại', '4. Kiện hàng & Tem QR'];
+
+  const handleHarvestPhotoPick = async (slotIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setError(null);
+    try {
+      const next = [...harvestPhotos];
+      const picked = Array.from(files).slice(0, 4 - slotIndex);
+      for (let i = 0; i < picked.length; i++) {
+        next[slotIndex + i] = await compressImageToDataUrl(picked[i], 900, 0.76);
+      }
+      setHarvestPhotos(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xử lý ảnh lô thu hoạch.');
+    }
+  };
 
   const loadBatches = () => {
     setLoading(true);
@@ -185,12 +206,17 @@ export function CoopBatchesPage() {
     setBusy(true);
     setError(null);
     try {
+      const uploaded = harvestPhotos.filter((u): u is string => Boolean(u));
       const { data } = await api.post<{ qrCode: string }>(`/api/batches/${drawerBatch.id}/harvest`, {
         harvestDate,
+        harvestImages: uploaded.length > 0 ? uploaded : undefined,
       });
-      setNotice(`Đã chốt sổ thu hoạch & cấp mã QR: ${data.qrCode}. Nhật ký hiện đã khóa bất biến.`);
+      setNotice(
+        `Đã chốt sổ thu hoạch & cấp mã QR: ${data.qrCode}${uploaded.length > 0 ? ` (đã khóa kèm ${uploaded.length} ảnh thực tế)` : ''}. Nhật ký hiện đã khóa bất biến.`
+      );
       const code = drawerBatch.batchCode;
       setDrawerBatch(null);
+      setHarvestPhotos([null, null, null, null]);
       loadBatches();
       loadTrace(code);
     } catch (err) {
@@ -408,6 +434,24 @@ export function CoopBatchesPage() {
                 )}
               </div>
             </div>
+
+            {traceData?.harvestImages && traceData.harvestImages.length > 0 && (
+              <div className="mt-4 border-b border-hairline pb-4">
+                <p className="mb-2 text-xs font-bold text-ink">
+                  Ảnh thực tế lô thu hoạch ({traceData.harvestImages.length} ảnh đã khóa)
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {traceData.harvestImages.map((img, i) => (
+                    <img
+                      key={i}
+                      src={img}
+                      alt={`Ảnh thu hoạch ${i + 1}`}
+                      className="h-20 w-full rounded-xl border border-hairline object-cover"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
 
             {traceLoading ? (
               <div className="space-y-3 py-6">
@@ -678,6 +722,52 @@ export function CoopBatchesPage() {
                   className="h-10 w-full rounded-xl border border-hairline px-3 font-mono text-sm outline-none focus:border-primary"
                 />
               </div>
+
+              {/* 4 ảnh thực tế lô thu hoạch (tự nén nhẹ + khóa cùng mã QR) */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-ink">
+                  Tải lên 4 ảnh thực tế của lô hàng (hiển thị trên trang sản phẩm &amp; QR)
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {HARVEST_PHOTO_LABELS.map((lbl, idx) => {
+                    const src = harvestPhotos[idx];
+                    return src ? (
+                      <div key={lbl} className="relative overflow-hidden rounded-xl border border-hairline bg-canvas">
+                        <img src={src} alt={lbl} className="h-24 w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setHarvestPhotos((prev) => prev.map((v, i) => (i === idx ? null : v)))
+                          }
+                          className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-white hover:bg-recall"
+                          title="Xóa ảnh"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="absolute bottom-1 left-1.5 rounded bg-ink/65 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                          {lbl}
+                        </span>
+                      </div>
+                    ) : (
+                      <label
+                        key={lbl}
+                        className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-hairline bg-canvas/70 p-2 text-center text-[11px] font-medium text-slate-muted transition hover:border-primary hover:bg-primary-soft/30 hover:text-primary"
+                      >
+                        <ImagePlus className="h-4 w-4" />
+                        <span>{lbl}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => handleHarvestPhotoPick(idx, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex items-center justify-center rounded-xl bg-canvas p-3">
                 <QRCodeSVG value={`${window.location.origin}/truy-xuat/${drawerBatch.batchCode}`} size={96} />
               </div>

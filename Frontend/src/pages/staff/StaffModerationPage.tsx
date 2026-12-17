@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Award, Building2, CheckCircle2, ExternalLink, Search, Sprout, XCircle } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import type { PagedResult, ProductCard, StaffKpi } from '../../types/api';
-import { formatVnd } from '../../lib/format';
+import { formatDate, formatVnd } from '../../lib/format';
+import { isImagePreviewUrl } from '../../lib/imageUpload';
 import { getProductImage } from '../../lib/productImages';
 import { ImageSlot } from '../../components/ImageSlot';
 import { StatusView } from '../../components/StatusView';
@@ -14,6 +15,10 @@ interface PendingProduct {
   name: string;
   unitPrice: number;
   unit: string;
+  certificateType?: string;
+  certificateNumber?: string;
+  certificateExpiresAt?: string;
+  documentUrl?: string;
 }
 
 type ModerationTab = 'pending' | 'approved' | 'rejected';
@@ -311,15 +316,47 @@ export function StaffModerationPage() {
                 <div className="rounded-xl border border-hairline bg-surface p-4 text-xs">
                   <div className="flex items-center justify-between">
                     <p className="inline-flex items-center gap-1.5 font-bold text-ink">
-                      <Award className="h-4 w-4 text-primary" /> Chứng nhận VietGAP / OCOP
+                      <Award className="h-4 w-4 text-primary" /> Chứng nhận {selectedPending.certificateType ?? 'VietGAP / OCOP'}
                     </p>
                     <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
                       Hợp lệ
                     </span>
                   </div>
-                  <p className="mt-2 leading-relaxed text-slate-muted">
-                    Hệ thống tự động kiểm tra chứng nhận của Hợp tác xã còn hiệu lực trước khi cho phép phê duyệt hiển thị lên sàn.
-                  </p>
+                  {(selectedPending.certificateNumber || selectedPending.certificateExpiresAt) && (
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 text-slate-muted">
+                      <div>
+                        <p className="text-[11px]">Mã chứng nhận</p>
+                        <p className="font-mono font-semibold text-ink">{selectedPending.certificateNumber ?? '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px]">Ngày hết hạn</p>
+                        <p className="font-mono font-semibold text-ink">{formatDate(selectedPending.certificateExpiresAt)}</p>
+                      </div>
+                    </div>
+                  )}
+                  {isImagePreviewUrl(selectedPending.documentUrl) ? (
+                    <a
+                      href={selectedPending.documentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 block overflow-hidden rounded-xl border border-hairline bg-canvas"
+                    >
+                      <img
+                        src={selectedPending.documentUrl}
+                        alt="Ảnh giấy chứng nhận đính kèm"
+                        className="max-h-48 w-full object-contain"
+                      />
+                    </a>
+                  ) : selectedPending.documentUrl ? (
+                    <a
+                      href={selectedPending.documentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2.5 inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      Mở tệp hồ sơ đính kèm <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  ) : null}
                 </div>
 
                 <div>

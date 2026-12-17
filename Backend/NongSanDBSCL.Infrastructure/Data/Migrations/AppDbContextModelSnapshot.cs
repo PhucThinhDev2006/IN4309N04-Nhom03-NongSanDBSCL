@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214095903_AddAuthTokensToUser";
+    public override string LastMigrationId => "20261217011723_AddBatchHarvestImagesAndCertMedia";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -40,8 +40,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("DocumentUrl")
                     .IsRequired()
-                    .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<DateOnly>("ExpiresAt")
                     .HasColumnType("date");
@@ -137,6 +136,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(64)
                     .HasColumnType("nvarchar(64)");
+
+                b.Property<string>("HarvestImagesJson")
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<DateOnly?>("HarvestedAt")
                     .HasColumnType("date");

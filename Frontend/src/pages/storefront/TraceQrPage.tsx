@@ -160,6 +160,37 @@ export function TraceQrPage() {
             </div>
           </div>
 
+          {/* Ảnh thực tế lô thu hoạch (nếu HTX đã tải lên khi chốt sổ) */}
+          {trace.harvestImages && trace.harvestImages.length > 0 && (
+            <div className="rounded-[24px] border border-hairline bg-surface p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
+                <h3 className="font-display text-xl font-bold text-ink">
+                  Hình ảnh thực tế lô thu hoạch ({trace.harvestImages.length} ảnh)
+                </h3>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">
+                  <Lock className="h-3.5 w-3.5" /> Khóa bất biến cùng mã QR
+                </span>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {trace.harvestImages.map((img, idx) => (
+                  <a
+                    key={idx}
+                    href={img}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group overflow-hidden rounded-2xl border border-hairline bg-canvas"
+                  >
+                    <img
+                      src={img}
+                      alt={`${trace.productName} - ảnh lô ${idx + 1}`}
+                      className="h-40 w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Cultivation Logs Timeline */}
           <div className="rounded-[24px] border border-hairline bg-surface p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">

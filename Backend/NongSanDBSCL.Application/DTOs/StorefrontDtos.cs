@@ -23,7 +23,14 @@ public sealed record ProductCardDto(
     string CertificationType,
     int TotalAvailableStock);
 
-public sealed record SaleBatchDto(Guid BatchId, string BatchCode, string Season, int AvailableQuantity, DateOnly? HarvestedAt, string? QrCode);
+public sealed record SaleBatchDto(
+    Guid BatchId,
+    string BatchCode,
+    string Season,
+    int AvailableQuantity,
+    DateOnly? HarvestedAt,
+    string? QrCode,
+    IReadOnlyList<string> HarvestImages);
 
 public sealed record ProductDetailDto(
     Guid ProductId,

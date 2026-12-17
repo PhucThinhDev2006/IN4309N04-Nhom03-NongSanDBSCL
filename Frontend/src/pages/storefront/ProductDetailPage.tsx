@@ -94,7 +94,18 @@ export function ProductDetailPage() {
   const avgRating =
     reviews.length > 0 ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : '4.9';
 
-  const gallerySlides = getProductGallery(detail.name);
+  const batchImages =
+    activeBatch?.harvestImages && activeBatch.harvestImages.length > 0
+      ? activeBatch.harvestImages
+      : detail.availableBatches.find((b) => b.harvestImages && b.harvestImages.length > 0)?.harvestImages;
+
+  const gallerySlides =
+    batchImages && batchImages.length > 0
+      ? batchImages.map((src, idx) => ({
+          src,
+          caption: `${detail.name} — Ảnh thực tế lô ${activeBatch?.batchCode ?? ''} (${idx + 1}/${batchImages.length})`,
+        }))
+      : getProductGallery(detail.name);
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-10 px-4 py-8 sm:px-6">

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Award, Building2, CheckCircle2, PlusCircle } from 'lucide-react';
+import { Award, Building2, CheckCircle2, ImagePlus, PlusCircle, Trash2 } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import { CERT_TYPES, MEKONG_PROVINCES } from '../../lib/format';
+import { compressImageToDataUrl, isImagePreviewUrl } from '../../lib/imageUpload';
 import { motionTokens } from '../../lib/motionTokens';
 
 /* UI 11 — Hồ sơ HTX, Chứng nhận & Đăng ký Sản phẩm mới */
@@ -19,11 +20,26 @@ export function CoopProductsPage() {
   const [certType, setCertType] = useState(1);
   const [certNumber, setCertNumber] = useState('');
   const [expiresAt, setExpiresAt] = useState('2027-12-31');
-  const [documentUrl, setDocumentUrl] = useState('/uploads/certs/chung-nhan.pdf');
+  const [documentUrl, setDocumentUrl] = useState('');
+  const [certFileName, setCertFileName] = useState('');
+  const [useLinkMode, setUseLinkMode] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const handleCertFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 1080, 0.8);
+      setDocumentUrl(dataUrl);
+      setCertFileName(file.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xử lý ảnh chứng nhận.');
+    }
+  };
 
   const handleSaveCoop = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +62,10 @@ export function CoopProductsPage() {
 
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!documentUrl.trim()) {
+      setError('Vui lòng tải lên ảnh chụp giấy chứng nhận (hoặc dán đường dẫn hồ sơ) trước khi gửi duyệt.');
+      return;
+    }
     setBusy(true);
     setMsg(null);
     setError(null);
@@ -59,9 +79,11 @@ export function CoopProductsPage() {
         expiresAt,
         documentUrl: documentUrl.trim(),
       });
-      setMsg(`Đã gửi duyệt nông sản "${prodName}" (Mã: ${data.productId.slice(0, 8).toUpperCase()}). Nhân viên kiểm duyệt sẽ xét duyệt chứng nhận sớm nhất.`);
+      setMsg(`Đã gửi duyệt nông sản "${prodName}" (Mã: ${data.productId.slice(0, 8).toUpperCase()}). Nhân viên kiểm duyệt sẽ đối chiếu ảnh chứng nhận sớm nhất.`);
       setProdName('');
       setCertNumber('');
+      setDocumentUrl('');
+      setCertFileName('');
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -220,15 +242,61 @@ export function CoopProductsPage() {
                 className="h-11 w-full rounded-xl border border-hairline px-3.5 font-mono text-sm outline-none focus:border-primary"
               />
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink">Đường dẫn hồ sơ chứng nhận</label>
-              <input
-                type="text"
-                required
-                value={documentUrl}
-                onChange={(e) => setDocumentUrl(e.target.value)}
-                className="h-11 w-full rounded-xl border border-hairline px-3.5 text-sm outline-none focus:border-primary"
-              />
+            <div className="sm:col-span-2">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-ink">Ảnh chụp giấy chứng nhận (VietGAP / OCOP / Hữu cơ)</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseLinkMode((v) => !v);
+                    setDocumentUrl('');
+                    setCertFileName('');
+                  }}
+                  className="text-[11px] font-semibold text-primary hover:underline"
+                >
+                  {useLinkMode ? 'Chuyển sang tải ảnh từ máy' : 'Hoặc dán đường dẫn PDF/Drive'}
+                </button>
+              </div>
+
+              {useLinkMode ? (
+                <input
+                  type="url"
+                  required
+                  value={documentUrl}
+                  onChange={(e) => setDocumentUrl(e.target.value)}
+                  placeholder="https://drive.google.com/file/d/... hoặc đường dẫn chứng nhận"
+                  className="h-11 w-full rounded-xl border border-hairline px-3.5 text-sm outline-none focus:border-primary"
+                />
+              ) : isImagePreviewUrl(documentUrl) ? (
+                <div className="flex items-center gap-3 rounded-xl border border-hairline bg-canvas p-3">
+                  <img
+                    src={documentUrl}
+                    alt="Xem trước giấy chứng nhận"
+                    className="h-16 w-16 rounded-lg border border-hairline object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-ink">{certFileName || 'Ảnh giấy chứng nhận đã tải lên'}</p>
+                    <p className="text-[11px] text-primary">Đã nén tối ưu — sẵn sàng gửi kiểm duyệt viên</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDocumentUrl('');
+                      setCertFileName('');
+                    }}
+                    className="rounded-lg p-2 text-slate-muted hover:bg-recall-soft hover:text-recall"
+                    title="Xóa ảnh"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <label className="flex cursor-pointer items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-hairline bg-canvas/70 px-4 py-4 text-xs font-semibold text-slate-muted transition hover:border-primary hover:bg-primary-soft/30 hover:text-primary">
+                  <ImagePlus className="h-5 w-5" />
+                  <span>Chọn ảnh chụp giấy chứng nhận từ máy tính / điện thoại (JPG, PNG)</span>
+                  <input type="file" accept="image/*" onChange={handleCertFileChange} className="hidden" />
+                </label>
+              )}
             </div>
           </div>
 
