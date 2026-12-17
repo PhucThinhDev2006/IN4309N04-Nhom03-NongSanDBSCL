@@ -34,6 +34,7 @@ export interface SaleBatch {
     availableQuantity: number;
     harvestedAt?: string;
     qrCode?: string;
+    harvestImages?: string[];
 }
 
 export interface ProductDetail {
@@ -75,6 +76,7 @@ export interface PublicTrace {
     certificateExpiresAt?: string;
     isCertificateValid: boolean;
     cultivationLogs: CultivationLogItem[];
+    harvestImages?: string[];
 }
 
 export interface OrderItemDto {

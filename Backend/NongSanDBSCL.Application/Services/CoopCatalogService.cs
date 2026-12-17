@@ -62,8 +62,26 @@ public sealed class CoopCatalogService(
         await uow.SaveChangesAsync(ct);
     }
 
-    public Task<IReadOnlyList<Product>> GetPendingProductsAsync(CancellationToken ct = default) =>
-    products.GetPendingAsync(ct);
+    public async Task<IReadOnlyList<PendingProductDto>> GetPendingProductsAsync(CancellationToken ct = default)
+    {
+        var pending = await products.GetPendingAsync(ct);
+        var result = new List<PendingProductDto>(pending.Count);
+        foreach (var p in pending)
+        {
+            var cert = await products.GetLatestCertAsync(p.Id, ct);
+            result.Add(new PendingProductDto(
+                p.Id,
+                p.CooperativeId,
+                p.Name,
+                p.UnitPrice,
+                p.Unit,
+                cert?.Type.ToString(),
+                cert?.CertificateNumber,
+                cert?.ExpiresAt,
+                cert?.DocumentUrl));
+        }
+        return result;
+    }
 
     public async Task ApproveProductAsync(Guid staffId, Guid productId, CancellationToken ct = default)
     {

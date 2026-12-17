@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NongSanDBSCL.Application.DTOs;
 using NongSanDBSCL.Application.Interfaces;
+using NongSanDBSCL.Domain.Entities;
 using NongSanDBSCL.Domain.Enums;
 using NongSanDBSCL.Infrastructure.Data;
 
@@ -87,11 +88,17 @@ public sealed class StorefrontQueries(AppDbContext db) : IStorefrontQueries
             return null;
         }
 
-        var batches = await db.HarvestBatches.AsNoTracking()
+        var rawBatches = await db.HarvestBatches.AsNoTracking()
             .Where(b => b.ProductId == productId && b.Status == BatchStatus.OnSale && b.AvailableQuantity > 0)
             .OrderBy(b => b.HarvestedAt)
-            .Select(b => new SaleBatchDto(b.Id, b.BatchCode, b.Season, b.AvailableQuantity, b.HarvestedAt, b.QrCode))
+            .Select(b => new { b.Id, b.BatchCode, b.Season, b.AvailableQuantity, b.HarvestedAt, b.QrCode, b.HarvestImagesJson })
             .ToListAsync(ct);
+
+        var batches = rawBatches
+            .Select(b => new SaleBatchDto(
+                b.Id, b.BatchCode, b.Season, b.AvailableQuantity, b.HarvestedAt, b.QrCode,
+                HarvestBatch.ParseImages(b.HarvestImagesJson)))
+            .ToList();
 
         return new ProductDetailDto(
             info.p.Id, info.p.Name, info.p.UnitPrice, info.p.Unit,

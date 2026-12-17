@@ -44,7 +44,7 @@ public sealed class CertificationConfig : IEntityTypeConfiguration<Certification
     public void Configure(EntityTypeBuilder<Certification> b)
     {
         b.Property(x => x.CertificateNumber).HasMaxLength(100).IsRequired();
-        b.Property(x => x.DocumentUrl).HasMaxLength(500).IsRequired();
+        b.Property(x => x.DocumentUrl).IsRequired();
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using NongSanDBSCL.Domain.Enums;
 using NongSanDBSCL.Domain.Exceptions;
 
@@ -15,6 +16,7 @@ public sealed class HarvestBatch
     public BatchStatus Status { get; private set; } = BatchStatus.Draft;
     public DateOnly? HarvestedAt { get; private set; }
     public string? QrCode { get; private set; }
+    public string? HarvestImagesJson { get; private set; }
     public string? RecallReason { get; private set; }
     public byte[] RowVersion { get; private set; } = []; // SQL Server Concurrency Token
     public IReadOnlyCollection<CultivationLog> Logs => _logs.AsReadOnly();
@@ -67,8 +69,8 @@ public sealed class HarvestBatch
 
     public DateOnly? GetSafeHarvestDate() => _logs.Where(l => l.QuarantineDays > 0).Select(l => (DateOnly?)l.AppliedAt.AddDays(l.QuarantineDays)).Max();
 
-    // Luật cách ly thuốc (PHI) & phát hành tem QR
-    public void SealAndHarvest(DateOnly harvestDate)
+    // Luật cách ly thuốc (PHI) & phát hành tem QR (kèm tối đa 4 ảnh thu hoạch thực tế khóa bất biến)
+    public void SealAndHarvest(DateOnly harvestDate, IReadOnlyList<string>? harvestImages = null)
     {
         if (Status is not (BatchStatus.Draft or BatchStatus.Growing))
         {
@@ -79,9 +81,36 @@ public sealed class HarvestBatch
         {
             throw new DomainException($"Chưa hết thời gian cách ly thuốc. Ngày thu hoạch an toàn từ {safeDate.Value:dd/MM/yyyy}.");
         }
+        if (harvestImages is { Count: > 0 })
+        {
+            var cleaned = harvestImages
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .Select(u => u.Trim())
+                .Take(4)
+                .ToList();
+            if (cleaned.Count > 0)
+            {
+                HarvestImagesJson = JsonSerializer.Serialize(cleaned);
+            }
+        }
         Status = BatchStatus.Sealed;
         HarvestedAt = harvestDate;
         QrCode = $"QR-{BatchCode}";
+    }
+
+    public IReadOnlyList<string> GetHarvestImages() => ParseImages(HarvestImagesJson);
+
+    public static IReadOnlyList<string> ParseImages(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
     }
 
     public void PublishForSale()

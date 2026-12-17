@@ -17,7 +17,7 @@ public sealed record BatchSummaryResponse(
 public sealed record AddLogRequest(LogActivityType ActivityType, DateOnly AppliedAt, int QuarantineDays, string Note);
 public sealed record AddLogResponse(Guid LogId, DateOnly? SafeHarvestDate, string BatchStatus);
 
-public sealed record HarvestRequest(DateOnly HarvestDate);
+public sealed record HarvestRequest(DateOnly HarvestDate, IReadOnlyList<string>? HarvestImages = null);
 public sealed record HarvestResponse(Guid BatchId, string BatchCode, string QrCode, string TraceUrl, DateOnly HarvestedAt);
 
 public sealed record CultivationLogItemDto(
@@ -43,4 +43,5 @@ public sealed record PublicTraceResponse(
     string? CertificateNumber,
     DateOnly? CertificateExpiresAt,
     bool IsCertificateValid,
-    IReadOnlyList<CultivationLogItemDto> CultivationLogs);
+    IReadOnlyList<CultivationLogItemDto> CultivationLogs,
+    IReadOnlyList<string> HarvestImages);
